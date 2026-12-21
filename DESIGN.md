@@ -32,6 +32,20 @@ the serialized JSON).
 | `wow_get_character` | `character` (`name-surname`) | level, class, race, faction, guild, last login |
 | `wow_get_character_professions` | `character` | skills and known recipes |
 | `wow_get_character_equipment` | `character` | slot, item, item level, quality, stats |
+| `wow_price_recipe` | `recipe_id`, `house_id`, `crafts` (1-200) | reagent costs, product value after the cut, profit, margin |
+| `wow_character_crafts` | `character`, `house_id`, `limit`, `max_recipes` | known recipes ranked by profit per craft |
+| `wow_market_depth` | `item_id`, `house_id`, `quantity` | tiers, cost to buy, suggested list price |
+| `wow_find_deals` | `house_id`, `max_ratio`, `min_profit_copper`, `limit` | listings far under the market, relist profit |
+| `wow_vendor_flips` | `house_id`, `min_profit_copper`, `limit` | vendor goods that resell for a profit |
+| `wow_darkmoon_faire` | `house_id`, `today` | Faire dates, deck verdicts, cost per ticket |
+| `wow_profession_materials` | `character`, `house_id`, `max_recipes`, `limit` | a character's reagents, prices, deals |
+
+Four workflows (`wow-crafting-advisor`, `wow-material-shopper`,
+`wow-deal-hunter`, `wow-faire-prep`) ship as Agent Skills in `skills/`, are
+served over the official **Skills extension** (`io.modelcontextprotocol/skills`,
+[SEP-2640](https://modelcontextprotocol.io/seps/2640-skills-extension), Final;
+spec in `modelcontextprotocol/ext-skills`), and are mirrored as MCP prompts with
+`house_id` completion.
 
 ## Layout
 
@@ -47,6 +61,7 @@ the serialized JSON).
   price maths, input validation, text sanitising.
 - `internal/server`: MCP tool definitions, schemas, summaries.
 - `internal/blizzardtest`: a fake Blizzard API (TLS) with synthetic data, for tests only.
+- `skills`: the Agent Skills (`<name>/SKILL.md`) and a package embedding them.
 
 ## Security model
 
@@ -132,3 +147,44 @@ Decisions made without the owner, each with its cost if wrong.
 14. **Ruleset and house ids are not restricted to today's known values**, only
     to positive `int32`; unknown ids come back as not found. *Cost:* one wasted
     request for a typo.
+
+### Phase 2 rulings (trader tools and skills)
+
+15. **One order book** (`internal/orderbook`) prices everything; phase 1's
+    prices were rebuilt on it rather than duplicated. A price <= 0 is unknown
+    and skipped. *Cost:* none known.
+16. **Stateless.** Every answer comes from live data at call time; only
+    process-lifetime memory caches exist. *Cost:* no sales history, so the
+    market price reflects listings, not sales.
+17. **Skills over MCP via the official extension.** The Go SDK has no skills
+    API, so `skills/list` and `skills/get` are custom methods and files are
+    resources; the manifest digests are computed from the served bytes. The
+    same files ship in `skills/` and as prompts, since host support for the
+    extension is still young. *Cost:* if the extension's wire format changes,
+    these two methods need updating.
+18. **Prompts reuse the skill names** (`wow-crafting-advisor`...) instead of
+    the brief's optional `plan_crafting_session`/`faire_prep`, so one flow has
+    one name everywhere. *Cost:* none known.
+19. **House-based tools also accept `ruleset_id`** (default 1), for
+    consistency with `wow_get_auction_prices`. *Cost:* one more optional field.
+20. **Recipes are considered lowest id first** when capped by `max_recipes`,
+    and lookups run on 4 workers so the per-second limiter never queues more
+    than a few requests. *Cost:* with over 200 known recipes, the highest ids
+    are skipped (the output says how many).
+21. **A reagent that is only partly listed** gets `status: short` with the
+    partial total, and makes profit null. *Cost:* a recipe that is one unit
+    short shows no profit.
+22. **Deals:** threshold `floor(max_ratio x market)`; profit relists every deal
+    unit at the market price after the cut. *Cost:* optimistic when the deal
+    units exceed what sells; the output warns about bait.
+23. **Vendor flips** rank by exact profit per unit (computed per vendor stack,
+    so goods sold 200 for a few copper are not rounded away); a purchase price
+    of 0 means unknown. The embedded list keeps ids, names and vendor types
+    only. *Cost:* the list needs community upkeep.
+24. **Darkmoon decks** cost their 8 cards at each card's cheapest listing;
+    verdicts are Build (net > 0), Buy the deck (deck <= cards), No profit after
+    the 5% AH cut, or a reason when unknown. *Cost:* thin card markets can make
+    "Build" optimistic; the depth tool shows the real cost.
+25. **The Faire schedule is computed** from the community rule and labelled an
+    estimate; months starting on a Saturday get an extra caution note.
+    *Cost:* a schedule change by Blizzard makes dates wrong until updated.

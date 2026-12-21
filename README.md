@@ -5,6 +5,9 @@ in Go, that gives an AI assistant **read-only** access to **World of Warcraft
 Forever** data from Blizzard's official Battle.net API: items and recipes,
 auction house prices per house, and public character profiles.
 
+It also ships trader tools (recipe profit, market depth, deals, vendor flips,
+the Darkmoon Faire) and guided workflows as Agent Skills and MCP prompts.
+
 It runs on your machine over stdio, talks only to Blizzard, and keeps nothing
 on disk.
 
@@ -134,6 +137,84 @@ quantity; bid-only auctions are left out. The **market price** is the unit
 price at which the cheapest 5% of listed units are used up, so a few one-off
 cheap listings do not distort it.
 
+## Trader tools
+
+Seven tools turn the hourly snapshots into decisions. They share one order
+book: every listing (commodities plus regular auctions) at its unit price,
+sorted and merged into price tiers.
+
+- **Market price**: the unit price at which the cheapest 5% of listed units
+  are used up, so a few one-off cheap listings cannot inflate a profit.
+- **Cost to buy N**: walk the tiers from the cheapest; `short_by` says how
+  many units are missing when too few are listed.
+- **After the cut**: every sale is counted after the auction house's 5% cut.
+- **Unknown is never 0**: a missing price makes the profit `null`, with a
+  reason, instead of a guess.
+
+| Tool | What it answers | Example arguments |
+| --- | --- | --- |
+| `wow_price_recipe` | Reagent costs, product value after the cut, profit and margin for N crafts | `{"recipe_id": 1234, "house_id": 116, "crafts": 5}` |
+| `wow_character_crafts` | A character's known recipes ranked by profit per craft, with product liquidity | `{"character": "name-surname", "house_id": 116, "limit": 10}` |
+| `wow_market_depth` | Price tiers, cost to buy a quantity, and a list price 1c under the market | `{"item_id": 2589, "house_id": 116, "quantity": 200}` |
+| `wow_find_deals` | Items listed at or below 70% of their market price, and the relist profit | `{"house_id": 116, "min_profit_copper": 50000}` |
+| `wow_vendor_flips` | Everyday vendor goods that sell for more on the auction house | `{"house_id": 116}` |
+| `wow_darkmoon_faire` | The next Faire's dates, deck verdicts (Build / Buy the deck / No profit after the 5% AH cut) and cost per ticket | `{"house_id": 116}` |
+| `wow_profession_materials` | The reagents a character's recipes use, with prices, usage and deals | `{"character": "name-surname", "house_id": 116}` |
+
+Notes:
+
+- `wow_character_crafts` and `wow_profession_materials` look up up to 200
+  recipes. The first call can take a while under the rate limits; the static
+  data is then cached in memory for 24 hours.
+- `wow_find_deals` reads only the snapshot already fetched for the house, with
+  no per-item requests (names are looked up for the returned items only).
+  **Listings can be wrong or bait; check in game before buying.**
+- `wow_vendor_flips` uses a curated list of about 60 everyday goods (dyes,
+  vials, threads, flux, spices...) in
+  [`internal/wow/data/vendor_goods.json`](internal/wow/data/vendor_goods.json).
+  The list is community maintained: corrections are welcome.
+- Darkmoon Faire dates are computed (setup on the first Friday of the month,
+  open the following Monday to Sunday, Elwynn Forest in odd months and
+  Mulgore in even months) and labelled "estimated (community schedule)".
+
+### Why stateless
+
+Every answer is computed from Blizzard's live data when you ask. The server
+keeps no files, database, history or user data; the only memory is a
+process-lifetime cache that protects the rate limits. So there is nothing to
+back up, leak or clean up, and two people running it get the same answers
+from the same data. The trade-off: there is no sales history, so "market
+price" describes the listings now, not what actually sold.
+
+## Skills and prompts
+
+Four guided workflows chain the tools and explain how to read the numbers:
+
+| Skill / prompt | Flow |
+| --- | --- |
+| `wow-crafting-advisor` | `wow_character_crafts` → `wow_price_recipe` for the top picks → `wow_market_depth` on the products → a short plan |
+| `wow-material-shopper` | `wow_profession_materials` → `wow_market_depth` for the deals worth buying |
+| `wow-deal-hunter` | `wow_find_deals` + `wow_vendor_flips` → depth checks |
+| `wow-faire-prep` | `wow_darkmoon_faire` → depth on the best deck and turn-ins |
+
+They are available three ways:
+
+- **Agent Skills in this repo**: [`skills/<name>/SKILL.md`](skills). For Claude
+  Code, copy them into your skills folder:
+
+  ```sh
+  cp -R skills/wow-* ~/.claude/skills/
+  ```
+
+- **Over MCP, through the official Skills extension**
+  (`io.modelcontextprotocol/skills`, SEP-2640): the server implements
+  `skills/list` and `skills/get` and serves each `SKILL.md` as a
+  `skill://<name>/SKILL.md` resource with a SHA-256 manifest. Hosts that support
+  the extension can load them directly.
+- **As MCP prompts** with the same names, for clients without skills support.
+  The `house_id` argument offers completion from the house list (cached); item
+  names are not completed, since that would cost a request per keystroke.
+
 ## Rate limits and caching
 
 - Blizzard allows 36,000 requests an hour and 100 a second per client. This
@@ -146,7 +227,7 @@ cheap listings do not distort it.
   honouring `Retry-After`; a 401 refreshes the token once.
 - Identical concurrent requests share one HTTP call.
 - Caches live in memory only and have byte budgets: static data (items,
-  recipes, search) for 24 hours, profiles for 5 minutes, and auction snapshots
+  recipes, search, house lists) for up to 24 hours, profiles for 5 minutes, and auction snapshots
   per house until Blizzard's `Last-Modified` changes (checked with
   `If-Modified-Since` at most every 5 minutes).
 

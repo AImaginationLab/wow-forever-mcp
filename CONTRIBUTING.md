@@ -19,4 +19,9 @@ Thanks for helping. A few rules keep this server small and safe:
 
 - **Small files, small packages.** Keep files under about 300 lines.
 
+The vendor goods list in `internal/wow/data/vendor_goods.json` (ids, names and
+vendor types of everyday goods NPC vendors sell) is community maintained:
+corrections with a source are welcome. Skills live in `skills/<name>/SKILL.md`;
+the server embeds them, so a change there changes what MCP clients receive.
+
 Report security issues privately; see [SECURITY.md](SECURITY.md).
