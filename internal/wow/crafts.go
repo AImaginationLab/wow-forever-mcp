@@ -3,9 +3,7 @@ package wow
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
-	"sync"
 )
 
 // CraftRank is one recipe in a character's ranking.
@@ -32,7 +30,8 @@ type Crafts struct {
 }
 
 // recipeSet fetches a character's known recipes (capped) with a few workers.
-// Lookups that fail are reported in notes, and the rest are still used.
+// Lookups that fail, or that a stop leaves undone, are reported in notes; the
+// rest are still used.
 func (s *Service) recipeSet(ctx context.Context, character string, maxRecipes int) (slug string, recipes []*Recipe, considered, skipped int, notes []string, err error) {
 	if err := validateRange("max_recipes", int64(maxRecipes), 1, MaxRecipes); err != nil {
 		return "", nil, 0, 0, nil, err
@@ -43,34 +42,12 @@ func (s *Service) recipeSet(ctx context.Context, character string, maxRecipes in
 	}
 	refs, skipped := profs.knownRecipes(maxRecipes)
 	out := make([]*Recipe, len(refs))
-	var mu sync.Mutex
-	var failed int
-	var firstErr error
-	jobs := make(chan int)
-	var wg sync.WaitGroup
-	for range lookupWorkers {
-		wg.Go(func() {
-			for i := range jobs {
-				r, err := s.Recipe(ctx, refs[i].ID)
-				mu.Lock()
-				if err != nil {
-					failed++
-					firstErr = cmp.Or(firstErr, err)
-				} else {
-					out[i] = r
-				}
-				mu.Unlock()
-			}
-		})
-	}
-	for i := range refs {
-		jobs <- i
-	}
-	close(jobs)
-	wg.Wait()
-	if failed > 0 {
-		notes = append(notes, fmt.Sprintf("%d recipe lookup(s) failed and were left out: %v", failed, firstErr))
-	}
+	res := fanOut(ctx, len(refs), func(ctx context.Context, i int) error {
+		r, err := s.Recipe(ctx, refs[i].ID)
+		out[i] = r // each index is written by one worker; read after fanOut returns
+		return err
+	})
+	notes = res.notes("recipe lookups")
 	for _, r := range out {
 		if r != nil {
 			recipes = append(recipes, r)

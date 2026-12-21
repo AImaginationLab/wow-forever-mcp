@@ -83,6 +83,14 @@ const searchResult = `{"page":1,"pageSize":2,"maxPageSize":100,"pageCount":1,"re
 	{"data":{"id":1002,"name":{"en_US":"Sample Sword of Testing"},"quality":{"type":"EPIC","name":{"en_US":"Epic"}},
 	 "level":60,"item_class":{"id":2,"name":{"en_US":"Weapon"}},"item_subclass":{"id":7,"name":{"en_US":"Sword"}}}}]}`
 
+// DyeSearch answers the query "test dye" in id order, like the API does:
+// the exact match has the highest id, so a plain id order would cut it.
+const DyeSearch = `{"page":1,"pageSize":4,"pageCount":1,"results":[
+	{"data":{"id":1101,"name":{"en_US":"Dyed Testing Robe"},"quality":{"type":"COMMON"},"level":10,"item_class":{"name":{"en_US":"Armor"}}}},
+	{"data":{"id":1102,"name":{"en_US":"Test Dye Bandana"},"quality":{"type":"COMMON"},"level":10,"item_class":{"name":{"en_US":"Armor"}}}},
+	{"data":{"id":1103,"name":{"en_US":"Small Test Dye Pouch"},"quality":{"type":"COMMON"},"level":10,"item_class":{"name":{"en_US":"Container"}}}},
+	{"data":{"id":1104,"name":{"en_US":"Test Dye"},"quality":{"type":"COMMON"},"level":1,"item_class":{"name":{"en_US":"Trade Goods"}}}}]}`
+
 var dynamic = map[string]string{
 	"/data/wow/ruleset/1/auctions/index": `{"auctions":[{"id":110,"name":"Alliance Auction House"},
 		{"id":114,"name":"Horde Auction House"},{"id":116,"name":"Blackwater Auction House"},{"id":112,"name":"Alliance Auction House"}]}`,

@@ -3,6 +3,8 @@ package wow
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -174,5 +176,45 @@ func TestAuctionHouses(t *testing.T) {
 	}
 	if _, err := s.AuctionHouses(context.Background(), 99); !errors.Is(err, blizzard.ErrNotFound) {
 		t.Errorf("unknown ruleset: %v", err)
+	}
+}
+
+func TestSearchRanksExactMatchFirst(t *testing.T) {
+	s, fake := newService(t)
+	var pageSize string
+	fake.Handle("/data/wow/search/item", func(w http.ResponseWriter, r *http.Request) {
+		pageSize = r.URL.Query().Get("_pageSize")
+		_, _ = w.Write([]byte(blizzardtest.DyeSearch))
+	})
+	res, err := s.SearchItems(context.Background(), "Test  DYE", 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []int64{}
+	for _, it := range res.Items {
+		ids = append(ids, it.ID)
+	}
+	// exact (1104), prefix (1102), all words (1103); "Dyed Testing Robe" is cut.
+	if fmt.Sprint(ids) != "[1104 1102 1103]" {
+		t.Errorf("ranking = %v, want [1104 1102 1103]", ids)
+	}
+	if pageSize != "100" {
+		t.Errorf("_pageSize = %q, want 100 (rank locally, then apply limit)", pageSize)
+	}
+}
+
+func TestSearchRank(t *testing.T) {
+	cases := []struct {
+		name string
+		want int
+	}{
+		{"Red Dye", rankExact}, {"red dye", rankExact}, {"Red Dye Bandana", rankPrefix},
+		{"Small Red Dye Pouch", rankAllWords}, {"Dye, Red", rankAllWords}, {"Red Burlap Bandana", rankOther},
+		{"Reddish Dyed Cloth", rankOther},
+	}
+	for _, c := range cases {
+		if got := searchRank("red dye", c.name); got != c.want {
+			t.Errorf("searchRank(%q) = %d, want %d", c.name, got, c.want)
+		}
 	}
 }

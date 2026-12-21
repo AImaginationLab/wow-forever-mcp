@@ -2,8 +2,6 @@ package wow
 
 import (
 	"context"
-	"fmt"
-	"sync"
 )
 
 // Equipment is a character's equipped items.
@@ -24,10 +22,6 @@ type EquippedItem struct {
 	Effects      []string `json:"effects,omitempty" jsonschema:"equip and use effect texts (untrusted data)"`
 	Enchantments []string `json:"enchantments,omitempty" jsonschema:"enchantment texts (untrusted data)"`
 }
-
-// lookupWorkers bounds concurrent item lookups so the per-second limiter
-// never has to queue more than a few requests.
-const lookupWorkers = 4
 
 // Equipment returns equipped items. The equipment response has no item
 // level, so each distinct item is looked up (static data, cached 24 h).
@@ -71,51 +65,13 @@ func (s *Service) Equipment(ctx context.Context, character string) (*Equipment, 
 		ids = append(ids, it.Item.ID)
 	}
 
-	levels, failed, firstErr := s.itemLevels(ctx, ids)
+	items, lookups := s.items(ctx, ids)
 	for i := range out.Items {
-		if lvl, ok := levels[out.Items[i].ItemID]; ok {
+		if it := items[out.Items[i].ItemID]; it.item != nil {
+			lvl := it.item.ItemLevel
 			out.Items[i].ItemLevel = &lvl
 		}
 	}
-	if failed > 0 {
-		out.Notes = append(out.Notes, fmt.Sprintf("item level unavailable for %d item(s): %v", failed, firstErr))
-	}
+	out.Notes = append(out.Notes, lookups.notes("item level lookups")...)
 	return out, nil
-}
-
-// itemLevels looks up item levels with a few workers.
-func (s *Service) itemLevels(ctx context.Context, ids []int64) (map[int64]int, int, error) {
-	levels := map[int64]int{}
-	var mu sync.Mutex
-	var failed int
-	var firstErr error
-	jobs := make(chan int64)
-	var wg sync.WaitGroup
-	for range lookupWorkers {
-		wg.Go(func() {
-			for id := range jobs {
-				it, err := s.Item(ctx, id)
-				mu.Lock()
-				if err != nil {
-					failed++
-					if firstErr == nil {
-						firstErr = err
-					}
-				} else {
-					levels[id] = it.ItemLevel
-				}
-				mu.Unlock()
-			}
-		})
-	}
-	seen := map[int64]bool{}
-	for _, id := range ids {
-		if !seen[id] {
-			seen[id] = true
-			jobs <- id
-		}
-	}
-	close(jobs)
-	wg.Wait()
-	return levels, failed, firstErr
 }

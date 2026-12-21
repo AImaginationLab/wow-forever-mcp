@@ -21,6 +21,11 @@ const (
 	staticTTL  = 24 * time.Hour
 	profileTTL = 5 * time.Minute
 	indexTTL   = time.Hour
+	// A 404 is cached too, so unknown ids and the static namespace fallback
+	// are not requested again: 1 h for static data, 1 min for profiles.
+	staticNotFoundTTL  = time.Hour
+	profileNotFoundTTL = time.Minute
+	otherNotFoundTTL   = 5 * time.Minute
 	// recheck is how long an auction snapshot is reused before a conditional
 	// GET asks whether Blizzard has a newer one.
 	recheck = 5 * time.Minute
@@ -78,7 +83,7 @@ func notFoundf(format string, args ...any) error { return &notFound{msg: fmt.Spr
 
 // getJSON fetches and decodes one resource.
 func (s *Service) getJSON(ctx context.Context, ns, path string, q url.Values, ttl time.Duration, out any) error {
-	body, err := s.c.GetJSON(ctx, blizzard.Request{Namespace: ns, Path: path, Query: q, TTL: ttl})
+	body, err := s.c.GetJSON(ctx, blizzard.Request{Namespace: ns, Path: path, Query: q, TTL: ttl, NotFoundTTL: notFoundTTL(ttl)})
 	if err != nil {
 		return err
 	}
@@ -86,6 +91,16 @@ func (s *Service) getJSON(ctx context.Context, ns, path string, q url.Values, tt
 		return fmt.Errorf("unexpected response from the Blizzard API for %s", path)
 	}
 	return nil
+}
+
+func notFoundTTL(ttl time.Duration) time.Duration {
+	switch ttl {
+	case staticTTL:
+		return staticNotFoundTTL
+	case profileTTL:
+		return profileNotFoundTTL
+	}
+	return otherNotFoundTTL
 }
 
 // getStatic tries each static namespace in turn while the answer is 404.

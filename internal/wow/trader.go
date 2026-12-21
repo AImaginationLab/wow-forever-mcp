@@ -104,6 +104,9 @@ func (m *market) priceRecipe(r *Recipe, crafts int64) RecipePrice {
 			rc.Status = "priced"
 			rc.UnitCost, rc.Total = ptr(NewMoney(c.AvgUnit)), ptr(NewMoney(c.Total))
 			cost += c.Total
+			if c.Bought > rc.Qty {
+				rc.Note = fmt.Sprintf("regular auctions are bought whole: %d units bought for %d needed", c.Bought, rc.Qty)
+			}
 		}
 		p.Reagents = append(p.Reagents, rc)
 	}

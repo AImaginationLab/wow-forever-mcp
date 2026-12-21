@@ -206,3 +206,15 @@ func TestDarkmoonFaire(t *testing.T) {
 		t.Errorf("plume: %+v", plume)
 	}
 }
+
+func TestDepthWholeAuctions(t *testing.T) {
+	s, _ := newService(t)
+	// The helm is one regular auction of 2 for 20001: buying 1 means buying both.
+	d, err := s.MarketDepth(context.Background(), 1, house, blizzardtest.ItemHelm, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Buy.Bought != 2 || d.Buy.Total.Copper != 20001 || !strings.Contains(d.Buy.Note, "bought whole") {
+		t.Errorf("buy 1 helm: %+v", d.Buy)
+	}
+}

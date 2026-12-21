@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"sync"
 
 	"github.com/AImaginationLab/wow-forever-mcp/internal/blizzard"
 )
@@ -80,30 +79,17 @@ func (s *Service) FindDeals(ctx context.Context, rulesetID, houseID int64, maxRa
 		return cmp.Or(cmp.Compare(b.Profit.Copper, a.Profit.Copper), cmp.Compare(a.ItemID, b.ItemID))
 	})
 	out.Deals = out.Deals[:min(limit, len(out.Deals))]
-	names := s.itemNames(ctx, func(yield func(int64) bool) {
-		for _, d := range out.Deals {
-			if !yield(d.ItemID) {
-				return
-			}
-		}
-	})
+	ids = make([]int64, 0, len(out.Deals))
+	for _, d := range out.Deals {
+		ids = append(ids, d.ItemID)
+	}
+	items, _ := s.items(ctx, ids) // names are optional: a failed lookup leaves one empty
 	for i := range out.Deals {
-		out.Deals[i].Name = names[out.Deals[i].ItemID]
+		if it := items[out.Deals[i].ItemID]; it.item != nil {
+			out.Deals[i].Name = it.item.Name
+		}
 	}
 	return out, nil
-}
-
-// itemNames looks up names (static, cached) with a few workers; failures
-// leave the name empty.
-func (s *Service) itemNames(ctx context.Context, ids func(func(int64) bool)) map[int64]string {
-	items := s.items(ctx, ids)
-	names := make(map[int64]string, len(items))
-	for id, it := range items {
-		if it.err == nil {
-			names[id] = it.item.Name
-		}
-	}
-	return names
 }
 
 type itemResult struct {
@@ -111,32 +97,30 @@ type itemResult struct {
 	err  error
 }
 
-// items looks up items with lookupWorkers workers.
-func (s *Service) items(ctx context.Context, ids func(func(int64) bool)) map[int64]itemResult {
-	out := map[int64]itemResult{}
-	var mu sync.Mutex
-	jobs := make(chan int64)
-	var wg sync.WaitGroup
-	for range lookupWorkers {
-		wg.Go(func() {
-			for id := range jobs {
-				it, err := s.Item(ctx, id)
-				mu.Lock()
-				out[id] = itemResult{it, err}
-				mu.Unlock()
-			}
-		})
-	}
+// items looks up distinct items through fanOut. Ids the fan-out did not
+// reach (it stopped early) are absent from the map.
+func (s *Service) items(ctx context.Context, ids []int64) (map[int64]itemResult, fanResult) {
 	seen := map[int64]bool{}
-	for id := range ids {
+	uniq := make([]int64, 0, len(ids))
+	for _, id := range ids {
 		if !seen[id] {
 			seen[id] = true
-			jobs <- id
+			uniq = append(uniq, id)
 		}
 	}
-	close(jobs)
-	wg.Wait()
-	return out
+	results := make([]itemResult, len(uniq))
+	r := fanOut(ctx, len(uniq), func(ctx context.Context, i int) error {
+		it, err := s.Item(ctx, uniq[i])
+		results[i] = itemResult{it, err} // one writer per index; read after fanOut returns
+		return err
+	})
+	out := make(map[int64]itemResult, len(uniq))
+	for i, id := range uniq {
+		if results[i].item != nil || results[i].err != nil {
+			out[id] = results[i]
+		}
+	}
+	return out, r
 }
 
 // VendorFlip is a vendor good that sells on the auction house for more than
@@ -181,14 +165,15 @@ func (s *Service) VendorFlips(ctx context.Context, rulesetID, houseID, minProfit
 	if err != nil {
 		return nil, err
 	}
-	items := s.items(ctx, func(yield func(int64) bool) {
-		for _, g := range s.vendorGoods {
-			if !yield(g.ID) {
-				return
-			}
-		}
-	})
+	ids := make([]int64, 0, len(s.vendorGoods))
+	for _, g := range s.vendorGoods {
+		ids = append(ids, g.ID)
+	}
+	items, lookups := s.items(ctx, ids)
 	out := &VendorFlips{HouseID: houseID, Flips: []VendorFlip{}, Skipped: []Skipped{}, Notes: m.notes}
+	if lookups.stopped != "" {
+		out.Notes = append(out.Notes, lookups.notes("vendor price lookups")...)
+	}
 	type ranked struct {
 		f     VendorFlip
 		exact float64
