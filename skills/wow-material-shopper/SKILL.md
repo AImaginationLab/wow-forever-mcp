@@ -6,8 +6,7 @@ description: Find the auction house items that a WoW Forever character's profess
 # WoW Forever material shopper
 
 Needs the `wow-forever` MCP server. Inputs: a character (`name-surname`) and an
-auction house id (run `wow-choose-house` first if you don't
-know it).
+auction house id (run `wow-choose-house` first if you don't know it).
 
 ## Steps
 

@@ -38,7 +38,7 @@ npm run build
 npm run harness            # a local preview host
 ```
 
-A Dependabot npm update usually changes the built panels, so the panels CI
-check passes after `npm run build` and a commit of `internal/ui/panels`.
+A Dependabot npm update needs `npm run build` and a commit of
+`internal/ui/panels`, which CI checks.
 
 Report security issues privately; see [SECURITY.md](SECURITY.md).

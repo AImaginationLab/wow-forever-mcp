@@ -21,7 +21,8 @@ read-only access to WoW Forever data from Blizzard's Battle.net API.
 
 All tools are read-only, prefixed `wow_`, and carry the annotations
 `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`,
-`openWorldHint: true`. Each has an `inputSchema` with bounds, an inferred
+`openWorldHint: true` (`false` for `wow_holidays`, which makes no outside
+calls). Each has an `inputSchema` with bounds, an inferred
 `outputSchema`, `structuredContent`, and text content (a short summary plus
 the serialized JSON).
 
@@ -124,8 +125,7 @@ finder), `holidays` and `faire`. Each panel is a resource of type
   contains one. Game and player text reaches the page only as text nodes; a test
   fails on `innerHTML`, `insertAdjacentHTML`, `document.write`, `eval` and
   similar sinks anywhere in `ui/src`. Panels call only this server's
-  read-only tools, through the host, on clicks, apart from one automatic
-  `wow_get_character` call for the Character header.
+  read-only tools, through the host (ruling 40).
 - **Supply chain.** Direct Go dependencies: the MCP Go SDK and
   `github.com/google/jsonschema-go` (see rulings). `go.sum` is committed. CI
   runs `gofmt`, `go vet`, `go test -race` and `govulncheck` with
@@ -294,16 +294,16 @@ Decisions made without the owner, each with its cost if wrong.
     returns; text answers are unchanged.** *Cost:* hosts that show panels
     still send the JSON text to the model.
 38. **Fields added for panels** (`house_label` and `snapshot_time` on trader
-    results, `listed_quantity` and `quality` on deals, `product_item_id` on
-    crafts) come from data already fetched; nothing is removed or renamed and
-    no Blizzard request is added.
-    *Cost:* slightly larger results.
+    results, `listed_quantity` and `quality` on deals, `quality` on market
+    depth, `product_item_id` on crafts) come from data already fetched;
+    nothing is removed or renamed and no Blizzard request is added. *Cost:*
+    slightly larger results.
 39. **No network or images in panels.** *Cost:* no item icons.
 40. **Panels call tools only on clicks**, plus one automatic
     `wow_get_character` call when the Character panel opens from a
     non-profile result and needs its header; nothing runs on a timer. Failed
-    calls are not cached and retry on the next click. *Cost:* no live
-    refresh; ask again for fresh data.
+    calls are not cached and retry on the next click. *Cost:* data is not
+    refreshed on its own.
 41. **The Character panel opened with the profile shows no tab** until one is
     chosen, rather than making a second automatic call. *Cost:* one more click.
 42. **Calendar dates (YYYY-MM-DD) are shown as UTC calendar dates**, so they
@@ -316,7 +316,9 @@ Decisions made without the owner, each with its cost if wrong.
     and are not marked confirmed. *Cost:* the list needs updating each year.
 45. **The house finder uses the unofficial realm-type mapping**, says so, and
     also offers the neutral Blackwater house of the same realm type; with no
-    match it lists candidates instead of guessing. It takes no `ruleset_id`,
+    match it lists candidates instead of guessing. Ruleset and realm-type
+    names are compared as letters only, with "Roleplay" as "RP" and "Normal"
+    as "PvE", so "Roleplay PvP" matches "RP-PvP". It takes no `ruleset_id`,
     since every house is under ruleset 1. *Cost:* wrong where the community
     mapping is wrong.
 46. **The house choice lives in the chat or in `WOW_DEFAULT_HOUSE`** (ruling
@@ -326,6 +328,7 @@ Decisions made without the owner, each with its cost if wrong.
 47. **Dependabot npm updates are rebuilt and committed by hand**; a workflow
     that commits the rebuilt panels would need write access in CI. *Cost:* one
     manual step per update.
-48. **Panels are tested by hand in Claude Desktop and the local preview
-    host** (`ui/dev`); terminal clients such as Claude Code show text.
-    *Cost:* other MCP Apps hosts are untested.
+48. **Panels were checked by hand**: the Market panel in Claude Desktop, and
+    all five panels in the local preview host (`ui/dev`). Terminal clients
+    such as Claude Code show text. *Cost:* the other four panels have not been
+    seen in Claude Desktop, and other MCP Apps hosts are untested.
