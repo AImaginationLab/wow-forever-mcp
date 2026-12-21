@@ -37,6 +37,23 @@ var unofficialRealm = map[int64]string{
 	123: "RP-PvP", 124: "RP-PvP", 125: "RP-PvP",
 }
 
+// houseFaction is the community grouping of houses by faction, keyed by id.
+var houseFaction = map[int64]string{
+	110: "Alliance", 111: "Alliance", 112: "Alliance", 119: "Alliance", 123: "Alliance",
+	113: "Horde", 114: "Horde", 115: "Horde", 120: "Horde", 124: "Horde",
+	116: "Blackwater", 117: "Blackwater", 118: "Blackwater", 121: "Blackwater", 125: "Blackwater",
+}
+
+// HouseLabel names a house by faction and realm type, like "Horde · PvP". It
+// returns "" for unknown ids and for houses reserved as empty.
+func HouseLabel(id int64) string {
+	f, t := houseFaction[id], unofficialRealm[id]
+	if f == "" || t == "" || strings.HasPrefix(t, "reserved") {
+		return ""
+	}
+	return f + " · " + t
+}
+
 const maxHouses = 100
 
 func faction(name string) string {
