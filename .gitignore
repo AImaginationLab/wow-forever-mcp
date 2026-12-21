@@ -1,0 +1,15 @@
+# Build output
+/wow-forever-mcp
+/dist/
+*.test
+*.out
+coverage.*
+
+# Local secrets must never be committed
+.env
+.env.*
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
