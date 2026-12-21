@@ -26,6 +26,8 @@ func connect(t *testing.T, defaultHouse int64) (*mcp.ClientSession, *blizzardtes
 		t.Fatal(err)
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "e2e", Version: "test"}, nil)
+	must(mcp.AddSendingCustomMethod[*skillsListParams, *skillsListResult](client, "skills/list"))
+	must(mcp.AddSendingCustomMethod[*skillsGetParams, *skillsGetResult](client, "skills/get"))
 	cs, err := client.Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +82,7 @@ func wantOK(t *testing.T, name string, res *mcp.CallToolResult, wantInSummary st
 		t.Fatalf("%s: want summary + JSON text blocks, got %d", name, len(res.Content))
 	}
 	summary := res.Content[0].(*mcp.TextContent).Text
+	t.Logf("%s -> %s", name, summary)
 	if !strings.Contains(summary, wantInSummary) {
 		t.Errorf("%s: summary %q lacks %q", name, summary, wantInSummary)
 	}
@@ -212,7 +215,7 @@ func TestDefaultHouse(t *testing.T) {
 	wantOK(t, "default house", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "House 116")
 }
 
-var allTools = phase1Tools
+var allTools = append(append([]string{}, phase1Tools...), phase2Tools...)
 
 func seq(n int) []int {
 	out := make([]int, n)
