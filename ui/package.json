@@ -2,9 +2,10 @@
   "name": "wow-forever-mcp-ui",
   "description": "Panels for the wow-forever-mcp MCP Apps",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p dev",
     "test": "vitest run",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "harness": "vite serve dev"
   },
   "type": "module",
   "dependencies": {
