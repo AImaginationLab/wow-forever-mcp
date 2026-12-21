@@ -95,7 +95,8 @@ spec in `modelcontextprotocol/ext-skills`), and are mirrored as MCP prompts with
 - **Size caps.** Every body goes through a limited reader that fails loudly:
   2 MiB for JSON, 64 MiB for auction snapshots, 64 KiB for the token. Auction
   snapshots are decoded as a stream and reduced to per-item price ladders.
-- **Caching.** Memory only, byte-budgeted with LRU eviction: static data 24 h,
+- **Caching.** Memory only, byte-budgeted with LRU eviction. 404s are cached
+  too (1 h static, 1 min profiles, 5 min otherwise). Static data 24 h,
   profiles 5 min (32 MiB together); auction snapshots per house and
   `Last-Modified`, revalidated with `If-Modified-Since` (64 MiB).
 - **Untrusted text.** Names, guilds and item text come from players and the
@@ -118,19 +119,26 @@ Decisions made without the owner, each with its cost if wrong.
    dependency at the same version, so the binary gains no code. *Cost:* one more
    module for Dependabot to bump.
 3. **Own singleflight and rate limiter** (about 150 lines) instead of
-   `golang.org/x/sync` and `x/time`, keeping direct dependencies minimal.
+   `golang.org/x/sync` and `x/time`. Those modules are already in the binary
+   through the SDK, so this saves no code; the reasons are behaviour the
+   libraries do not give as-is: a shared call that survives one caller's
+   cancellation, a caller whose context is done starting nothing, and a
+   limiter that refuses (instead of queueing) past a 5 s wait or the hourly cap.
    *Cost:* code we maintain.
 4. **Text content = short summary + serialized JSON.** The brief asks for a
    summary; the spec says structured results SHOULD also be serialized as text.
    *Cost:* some duplicated tokens for clients that read both.
-5. **Only the `tools` capability is advertised** (the SDK would add `logging`,
-   which 2026-07-28 deprecates). *Cost:* clients cannot raise the log level over
-   MCP; use `WOW_LOG_LEVEL`.
+5. **Capabilities are listed explicitly**: `tools`, `prompts`, `resources`
+   (the skill files), `completions` (house ids) and `extensions`
+   (`io.modelcontextprotocol/skills`). The SDK's default would also add
+   `logging`, which 2026-07-28 deprecates. *Cost:* clients cannot raise the log
+   level over MCP; use `WOW_LOG_LEVEL`.
 6. **Locale fixed to `en_US`.** *Cost:* other languages are not available.
 7. **All redirects refused**, not only cross-host ones. *Cost:* a future
    same-host redirect would fail with a clear error.
-8. **Bid-only auctions are left out of prices**; a regular auction's unit price
-   is `buyout / quantity`, rounded down. *Cost:* bid-only listings are invisible.
+8. **Bid-only auctions are left out of prices**; a regular auction ranks at
+   `buyout / quantity` rounded down (at least 1c), but is bought whole at its
+   exact buyout (see ruling 26). *Cost:* bid-only listings are invisible.
 9. **Auction snapshots are reused for 5 minutes**, then revalidated with
    `If-Modified-Since`. *Cost:* up to 5 minutes' lag after a new snapshot.
 10. **Equipment item levels come from the item endpoint** (the equipment
@@ -139,9 +147,12 @@ Decisions made without the owner, each with its cost if wrong.
 11. **Not found is a tool error** (`isError`) with a hint, never retried or
     logged as a failure. Items with no listings are not errors. *Cost:* a client
     that wants `found: false` must read the message.
-12. **Search uses `static-forever` only**; item and recipe lookups fall back
-    through `static-classic1x` and `static`. *Cost:* items only in the fallback
-    namespaces are not found by name, but are by id.
+12. **Search uses `static-forever` only**, asks for one page of 100 hits and
+    ranks them locally: exact name, then prefix, then all query words, then the
+    rest (lowest id first within a rank), before `limit`. Item and recipe
+    lookups fall back through `static-classic1x` and `static`. *Cost:* items
+    only in the fallback namespaces are found by id, not name; a match beyond
+    the first 100 hits (in id order) is missed.
 13. **Character input is trimmed and lowercased** before the strict check, so
     `Testy-Mctestface` works. *Cost:* none known.
 14. **Ruleset and house ids are not restricted to today's known values**, only
@@ -188,3 +199,26 @@ Decisions made without the owner, each with its cost if wrong.
 25. **The Faire schedule is computed** from the community rule and labelled an
     estimate; months starting on a Saturday get an extra caution note.
     *Cost:* a schedule change by Blizzard makes dates wrong until updated.
+
+### Fix-wave rulings (after the live test and security review)
+
+26. **Regular auctions are indivisible.** Cost to buy N takes divisible
+    commodity units first at each price, then whole regular auctions (smallest
+    first) at their exact buyout, so `bought` can exceed the request and the
+    output says so. *Cost:* none known; it matches what a player pays.
+27. **One fan-out helper** for every multi-lookup tool: 4 workers, stops
+    dispatching when the caller cancels, at a 90 s deadline, or after 5 non-404
+    errors in a row, and returns partial results with a note. A panic in a
+    lookup becomes an error. *Cost:* a slow first call may return partial
+    results; calling again continues from the cache.
+28. **Panic recovery middleware** around every MCP handler returns a JSON-RPC
+    internal error and logs only the method and the panic's type. *Cost:* the
+    log has less detail for debugging.
+29. **The character pattern is in the input schema**, so malformed characters
+    are rejected by the SDK's schema check with a pattern error instead of our
+    longer hint. *Cost:* a terser message; the field description explains it.
+30. **Skill frontmatter is a strict YAML subset** (flat keys, plain scalars YAML
+    reads identically, or quoted strings without escapes); anything else fails
+    the build's tests. *Cost:* richer YAML needs a parser change.
+31. **Secrets are stored behind a pointer**, so reflection-based printing of an
+    unexported field shows an address, never the value. *Cost:* none known.
