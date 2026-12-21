@@ -161,8 +161,9 @@ func TestRegularAuctionsAreIndivisible(t *testing.T) {
 	lot.AddLot(500, 5) // one auction: 5 units for 500 (100 each)
 	lot.Add(120, 3)    // commodities, divisible
 	b := lot.Book()
-	if c := b.CostToBuy(2); c.Bought != 5 || c.Total != 500 || c.MaxUnit != 100 || c.AvgUnit != 100 || c.ShortBy != 0 {
-		t.Errorf("need 2 from a lot of 5: %+v (the whole lot must be bought)", c)
+	// 2 units: 2 x 120 = 240 beats the whole lot of 5 for 500.
+	if c := b.CostToBuy(2); c.Bought != 2 || c.Total != 240 || c.MaxUnit != 120 || c.ShortBy != 0 {
+		t.Errorf("need 2: %+v", c)
 	}
 	if c := b.CostToBuy(7); c.Bought != 7 || c.Total != 740 || c.MaxUnit != 120 {
 		t.Errorf("need 7: %+v", c)
@@ -173,9 +174,10 @@ func TestRegularAuctionsAreIndivisible(t *testing.T) {
 	mixed.AddLot(500, 5)
 	m := mixed.Book()
 	if c := m.CostToBuy(2); c.Bought != 2 || c.Total != 200 {
-		t.Errorf("divisible units at the same price go first: %+v", c)
+		t.Errorf("need 2: %+v", c)
 	}
-	if c := m.CostToBuy(3); c.Bought != 7 || c.Total != 700 {
+	// 3 units: the lot of 5 alone (500) beats 2 units + the lot (700).
+	if c := m.CostToBuy(3); c.Bought != 5 || c.Total != 500 {
 		t.Errorf("need 3: %+v", c)
 	}
 
@@ -192,18 +194,98 @@ func TestRegularAuctionsAreIndivisible(t *testing.T) {
 	small.AddLot(1000, 10)
 	small.AddLot(200, 2)
 	if c := small.Book().CostToBuy(2); c.Bought != 2 || c.Total != 200 {
-		t.Errorf("smallest lot first at one price: %+v", c)
+		t.Errorf("smallest lot: %+v", c)
 	}
 
 	var odd Builder
 	odd.AddLot(0, 3) // bid-only: unknown
-	odd.AddLot(3, 5) // under 1c each: counts as 1c per unit for ranking, paid exactly
+	odd.AddLot(3, 5) // under 1c each: ranks at 1c, paid exactly
 	ob := odd.Book()
 	if odd.Skipped() != 1 || ob.Quantity() != 5 {
 		t.Errorf("odd lots: skipped %d, book %+v", odd.Skipped(), ob)
 	}
 	if c := ob.CostToBuy(1); c.Total != 3 {
 		t.Errorf("paid exactly: %+v", c)
+	}
+}
+
+func TestCheapestPlan(t *testing.T) {
+	// Need 1: a lot of 20 at 10c each (200) against a single unit at 11c.
+	var a Builder
+	a.AddLot(200, 20)
+	a.Add(11, 1)
+	if c := a.Book().CostToBuy(1); c.Total != 11 || c.Bought != 1 || c.MaxUnit != 11 {
+		t.Errorf("single commodity: %+v", c)
+	}
+	var a2 Builder
+	a2.AddLot(200, 20)
+	a2.AddLot(11, 1)
+	if c := a2.Book().CostToBuy(1); c.Total != 11 || c.Bought != 1 {
+		t.Errorf("single auction: %+v", c)
+	}
+	// Need 2: a 50-unit lot at 100c each against 2 commodity units at 101c.
+	var b Builder
+	b.AddLot(5000, 50)
+	b.Add(101, 2)
+	if c := b.Book().CostToBuy(2); c.Total != 202 || c.Bought != 2 {
+		t.Errorf("two commodities: %+v", c)
+	}
+	// Not enough listed: buy everything and report short_by.
+	var short Builder
+	short.AddLot(300, 3)
+	short.AddLot(400, 4)
+	if c := short.Book().CostToBuy(10); c.Bought != 7 || c.ShortBy != 3 || c.Total != 700 || c.Known() {
+		t.Errorf("short: %+v", c)
+	}
+	// Combining lots exactly beats one big cheap lot.
+	var combo Builder
+	combo.AddLot(900, 10) // 90c each
+	combo.AddLot(300, 3)  // 100c each
+	combo.AddLot(400, 4)  // 100c each
+	if c := combo.Book().CostToBuy(7); c.Total != 700 || c.Bought != 7 {
+		t.Errorf("combo: %+v", c)
+	}
+}
+
+// TestPlanNeverWorseThanGreedy checks the plan against buying in strict
+// price order, on many generated books, including ones too big for exact search.
+func TestPlanNeverWorseThanGreedy(t *testing.T) {
+	seed := uint64(1)
+	next := func(n uint64) int64 {
+		seed = seed*6364136223846793005 + 1442695040888963407
+		return int64(seed>>33)%int64(n) + 1
+	}
+	for round := range 300 {
+		var bl Builder
+		lots := int(next(8))
+		if round%10 == 0 {
+			lots = 200 // too many for exact search at large n
+		}
+		for range lots {
+			q := next(30)
+			bl.AddLot(q*(50+next(100)), q)
+		}
+		for range next(4) {
+			bl.Add(50+next(150), next(20))
+		}
+		book := bl.Book()
+		for _, n := range []int64{1, next(40), next(400), 50_000} {
+			plan, greedy := book.CostToBuy(n), book.greedy(n)
+			if plan.Bought < min(n, book.Quantity()) || plan.Total > greedy.Total {
+				t.Fatalf("round %d n %d: plan %+v worse than greedy %+v", round, n, plan, greedy)
+			}
+		}
+	}
+}
+
+func TestCostAtOrBelow(t *testing.T) {
+	var bl Builder
+	bl.Add(100, 3)
+	bl.AddLot(20001, 2) // unit 10000
+	bl.Add(20000, 1)
+	b := bl.Book()
+	if got := b.CostAtOrBelow(10000); got != 300+20001 {
+		t.Errorf("CostAtOrBelow = %d", got)
 	}
 }
 

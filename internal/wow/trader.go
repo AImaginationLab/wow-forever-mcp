@@ -28,6 +28,8 @@ type ReagentCost struct {
 	ShortBy  int64  `json:"short_by,omitempty" jsonschema:"units missing from the auction house"`
 	Status   string `json:"status" jsonschema:"priced, short (not enough listed) or unknown (not listed)"`
 	Note     string `json:"note,omitempty"`
+
+	Overshoot bool `json:"-"` // the plan buys more than needed (whole auctions)
 }
 
 // ProductValue is what the crafted items sell for.
@@ -105,7 +107,8 @@ func (m *market) priceRecipe(r *Recipe, crafts int64) RecipePrice {
 			rc.UnitCost, rc.Total = ptr(NewMoney(c.AvgUnit)), ptr(NewMoney(c.Total))
 			cost += c.Total
 			if c.Bought > rc.Qty {
-				rc.Note = fmt.Sprintf("regular auctions are bought whole: %d units bought for %d needed", c.Bought, rc.Qty)
+				rc.Overshoot = true
+				rc.Note = overshootNote(c.Bought, rc.Qty)
 			}
 		}
 		p.Reagents = append(p.Reagents, rc)
@@ -138,6 +141,11 @@ func (m *market) priceRecipe(r *Recipe, crafts int64) RecipePrice {
 		}
 	}
 	return p
+}
+
+// overshootNote explains a plan that buys more units than needed.
+func overshootNote(bought, needed int64) string {
+	return fmt.Sprintf("the cheapest plan buys whole auctions: %d units for %d needed", bought, needed)
 }
 
 // craftedMin is the minimum number of items one craft makes, at least 1.
