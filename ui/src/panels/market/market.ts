@@ -2,6 +2,7 @@ import type { CallToolResult } from "@modelcontextprotocol/client";
 import { formatCount, isRecord, num, records, str, type Row } from "../../shared/data";
 import { renderDepth } from "../../shared/depth";
 import { el } from "../../shared/dom";
+import { panelHeader } from "../../shared/header";
 import { moneyCopper, moneyText } from "../../shared/money";
 import { errorText, type PanelContext } from "../../shared/panel";
 import { qualityClass } from "../../shared/quality";
@@ -149,19 +150,6 @@ const layouts: Layout[] = [
   },
 ];
 
-function header(title: string, data: Row): HTMLElement {
-  const house = num(data.house_id);
-  const label = str(data.house_label);
-  const where = house === null ? "" : `on House ${house}` + (label ? ` (${label})` : "");
-  const snapshot = str(data.snapshot_time);
-  const when = snapshot ? new Date(snapshot) : null;
-  const time =
-    when && !Number.isNaN(when.getTime())
-      ? el("span", { class: "snapshot", title: snapshot }, "Snapshot " + when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))
-      : null;
-  return el("header", { class: "panel-head" }, el("h1", {}, title), el("p", { class: "sub" }, el("span", {}, where), time));
-}
-
 function footer(data: Row): HTMLElement | null {
   const warning = str(data.warning);
   const notes = (Array.isArray(data.notes) ? data.notes.map(str) : []).filter((n) => n !== "");
@@ -247,5 +235,5 @@ export function renderMarket(data: unknown, ctx: PanelContext): Node {
     onRowClick: toggle,
     canClick: (row) => layout.depthArgs(row) !== null,
   });
-  return el("div", { class: "market" }, header(layout.title(data), data), table, footer(data));
+  return el("div", { class: "market" }, panelHeader(layout.title(data), data), table, footer(data));
 }

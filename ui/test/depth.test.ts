@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { renderDepthPanel } from "../src/panels/depth/depth";
 import { renderDepth } from "../src/shared/depth";
 import depth from "./fixtures/wow_market_depth.json";
 
@@ -12,6 +13,7 @@ describe("renderDepth", () => {
     const widths = [...n.querySelectorAll<HTMLElement>(".tier .bar")].map((b) => b.style.width);
     expect(widths[1]).toBe("100%");
     expect(parseFloat(widths[0] ?? "")).toBeCloseTo((3 / 97) * 100, 1);
+    expect(text(n.querySelector(".ladder-head")!)).toContain("Running total (units)");
     expect(text(tiers[0]!)).toContain("1g 0s 0c");
     expect(text(tiers[1]!)).toContain("100");
   });
@@ -41,5 +43,61 @@ describe("renderDepth", () => {
     const n = renderDepth(d) as HTMLElement;
     expect(n.querySelector("i")).toBeNull();
     expect(text(n)).toContain("<i>the total</i>");
+  });
+
+  it("shows notes as text, never as markup", () => {
+    const n = renderDepth({ ...depth, notes: ["Prices are a snapshot.", "", "<b>x</b>"] }) as HTMLElement;
+    const notes = [...n.querySelectorAll("p.note")].map((p) => p.textContent);
+    expect(notes).toEqual(["Prices are a snapshot.", "<b>x</b>"]);
+    expect(n.querySelector("b")).toBeNull();
+    expect(text(n.querySelector(".depth > p:nth-last-of-type(3)")!)).toContain("List at");
+  });
+});
+
+describe("renderDepthPanel", () => {
+  const mount = (data: unknown): HTMLElement => {
+    const root = document.createElement("div");
+    root.append(renderDepthPanel(data));
+    document.body.replaceChildren(root);
+    return root;
+  };
+
+  it("titles the panel with the item, the house and the snapshot time", () => {
+    const n = mount(depth);
+    expect(n.querySelector("h1")?.textContent).toBe("Bargain Ore");
+    expect(n.textContent).toContain("on House 116 (Blackwater · PvP)");
+    expect(n.querySelector(".snapshot")?.getAttribute("title")).toBe("2026-12-19T10:00:00Z");
+  });
+
+  it("draws one bar per tier, the largest at 100%", () => {
+    const n = mount(depth);
+    expect(n.querySelectorAll(".tier")).toHaveLength(2);
+    const widths = [...n.querySelectorAll<HTMLElement>(".tier .bar")].map((b) => b.style.width);
+    expect(widths[1]).toBe("100%");
+  });
+
+  it("shows Cost for only when cost_to_buy is present", () => {
+    expect(mount(depth).textContent).toContain("Cost for 3: 3g 0s 0c");
+    expect(mount({ ...depth, cost_to_buy: undefined }).textContent).not.toContain("Cost for");
+  });
+
+  it("says when nothing is listed", () => {
+    expect(mount({ ...depth, tiers: [] }).textContent).toContain("Not listed right now");
+  });
+
+  it("colours the name by quality and falls back to the item id", () => {
+    expect(mount({ ...depth, quality: "epic" }).querySelector("h1 .q-epic")?.textContent).toBe("Bargain Ore");
+    expect(mount({ ...depth, name: "" }).querySelector("h1")?.textContent).toBe("Item 1006");
+  });
+
+  it("shows each note once, as text", () => {
+    const n = mount({ ...depth, notes: ["<b>x</b>"] });
+    expect(n.querySelectorAll("p.note")).toHaveLength(1);
+    expect(n.querySelector("b")).toBeNull();
+    expect(n.textContent).toContain("<b>x</b>");
+  });
+
+  it("rejects a result that is not an object", () => {
+    expect(() => renderDepthPanel(null)).toThrow();
   });
 });

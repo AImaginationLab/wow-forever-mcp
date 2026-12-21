@@ -18,7 +18,7 @@ export function renderDepth(depth: unknown): Node {
     const ladder = el(
       "div",
       { class: "ladder" },
-      el("div", { class: "ladder-head" }, el("span", {}, "Price"), el("span", {}, ""), el("span", { class: "num" }, "Qty"), el("span", { class: "num" }, "Running total")),
+      el("div", { class: "ladder-head" }, el("span", {}, "Price"), el("span", {}, ""), el("span", { class: "num" }, "Qty"), el("span", { class: "num" }, "Running total (units)")),
     );
     for (const t of tiers) {
       const qty = num(t.quantity) ?? 0;
@@ -60,6 +60,9 @@ export function renderDepth(depth: unknown): Node {
   if (isRecord(d.suggested_list_price)) {
     const l = d.suggested_list_price;
     box.append(el("p", {}, `List at ${moneyText(l.unit_price) ?? NONE} (you get ${moneyText(l.net_after_cut) ?? NONE} after the cut)`));
+  }
+  for (const n of Array.isArray(d.notes) ? d.notes.map(str) : []) {
+    if (n !== "") box.append(el("p", { class: "note" }, n));
   }
   return box;
 }

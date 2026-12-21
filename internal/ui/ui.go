@@ -28,6 +28,7 @@ var ToolPanels = map[string]string{
 	"wow_vendor_flips":         "market",
 	"wow_character_crafts":     "market",
 	"wow_profession_materials": "market",
+	"wow_market_depth":         "depth",
 }
 
 // URI is a panel's resource URI.
