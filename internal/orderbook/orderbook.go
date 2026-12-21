@@ -21,8 +21,24 @@ const MarketPercent = 5
 // Tier is every listing at one unit price.
 type Tier struct {
 	Unit     int64 `json:"unit_price"` // copper per unit, always > 0
-	Qty      int64 `json:"quantity"`
+	Qty      int64 `json:"quantity"`   // all units, divisible and in lots
 	Auctions int64 `json:"auctions"`
+	lots     []Lot // regular auctions at this price, smallest first
+}
+
+// Lot is a regular (non-commodity) auction: it is bought whole, for its
+// exact buyout, even when that is more than needed.
+type Lot struct {
+	Qty   int64
+	Price int64 // the buyout, in copper
+}
+
+func (t Tier) lotQty() int64 {
+	var n int64
+	for _, l := range t.lots {
+		n += l.Qty
+	}
+	return n
 }
 
 // Book is an item's tiers, sorted by ascending unit price, one per price.
@@ -44,6 +60,18 @@ func (b *Builder) Add(unit, qty int64) {
 	b.tiers = append(b.tiers, Tier{Unit: unit, Qty: max(qty, 1), Auctions: 1})
 }
 
+// AddLot records a regular auction: qty units for a buyout, bought whole.
+// A buyout <= 0 (bid only) is unknown and skipped. Its unit price for
+// ranking is buyout / qty rounded down, at least 1 copper.
+func (b *Builder) AddLot(buyout, qty int64) {
+	if buyout <= 0 {
+		b.skipped++
+		return
+	}
+	qty = max(qty, 1)
+	b.tiers = append(b.tiers, Tier{Unit: max(buyout/qty, 1), Qty: qty, Auctions: 1, lots: []Lot{{Qty: qty, Price: buyout}}})
+}
+
 // Skipped counts listings without a usable price.
 func (b *Builder) Skipped() int { return b.skipped }
 
@@ -57,9 +85,14 @@ func normalize(tiers []Tier) Book {
 		if n := len(out); n > 0 && out[n-1].Unit == t.Unit {
 			out[n-1].Qty += t.Qty
 			out[n-1].Auctions += t.Auctions
+			out[n-1].lots = append(out[n-1].lots, t.lots...)
 			continue
 		}
+		t.lots = slices.Clone(t.lots) // never share a backing array with an input book
 		out = append(out, t)
+	}
+	for i := range out {
+		slices.SortFunc(out[i].lots, func(x, y Lot) int { return cmp.Or(cmp.Compare(x.Qty, y.Qty), cmp.Compare(x.Price, y.Price)) })
 	}
 	return slices.Clip(out)
 }
@@ -136,7 +169,7 @@ func (b Book) unitAt(need int64) int64 {
 // Cost is the price of buying units, cheapest first.
 type Cost struct {
 	Wanted  int64 // units asked for
-	Bought  int64 // units available to buy
+	Bought  int64 // units bought; can exceed Wanted when a whole lot must be bought
 	Total   int64 // copper for the units bought
 	AvgUnit int64 // Total / Bought, rounded; 0 if nothing bought
 	MaxUnit int64 // the highest unit price paid
@@ -146,17 +179,28 @@ type Cost struct {
 // Known reports whether every wanted unit could be bought.
 func (c Cost) Known() bool { return c.ShortBy == 0 }
 
-// CostToBuy walks the tiers from the cheapest to buy n units.
+// CostToBuy walks the tiers from the cheapest to buy n units. Commodity
+// units are divisible; a regular auction (lot) is bought whole at its exact
+// buyout. At one price, divisible units go first, then the smallest lots.
 func (b Book) CostToBuy(n int64) Cost {
 	c := Cost{Wanted: n}
 	for _, t := range b {
 		if c.Bought >= n {
 			break
 		}
-		take := min(t.Qty, n-c.Bought)
-		c.Bought += take
-		c.Total += take * t.Unit
-		c.MaxUnit = t.Unit
+		if take := min(t.Qty-t.lotQty(), n-c.Bought); take > 0 {
+			c.Bought += take
+			c.Total += take * t.Unit
+			c.MaxUnit = t.Unit
+		}
+		for _, l := range t.lots {
+			if c.Bought >= n {
+				break
+			}
+			c.Bought += l.Qty
+			c.Total += l.Price
+			c.MaxUnit = t.Unit
+		}
 	}
 	if c.Bought > 0 {
 		c.AvgUnit = (c.Total + c.Bought/2) / c.Bought

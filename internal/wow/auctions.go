@@ -23,9 +23,13 @@ type snapshot struct {
 	checked      time.Time // when Blizzard last confirmed it
 	books        map[int64]orderbook.Book
 	tiers        int
+	listings     int64
 }
 
-func (sn *snapshot) size() int64 { return int64(sn.tiers)*24 + int64(len(sn.books))*64 + 256 }
+// size estimates memory: tiers, regular-auction lots and map entries.
+func (sn *snapshot) size() int64 {
+	return int64(sn.tiers)*48 + sn.listings*16 + int64(len(sn.books))*64 + 256
+}
 
 // rawAuction holds the fields we use from either listing kind.
 type rawAuction struct {
@@ -72,16 +76,16 @@ func decodeAuctions(r io.Reader, limit int) (*snapshot, error) {
 			if a.Item.ID <= 0 {
 				continue
 			}
-			unit := a.UnitPrice
-			if unit <= 0 && a.Buyout > 0 {
-				unit = a.Buyout / max(a.Quantity, 1) // bid-only listings stay unknown
-			}
 			b := builders[a.Item.ID]
 			if b == nil {
 				b = &orderbook.Builder{}
 				builders[a.Item.ID] = b
 			}
-			b.Add(unit, a.Quantity)
+			if a.UnitPrice > 0 {
+				b.Add(a.UnitPrice, a.Quantity) // commodity: divisible
+			} else {
+				b.AddLot(a.Buyout, a.Quantity) // regular auction: bought whole; bid-only stays unknown
+			}
 		}
 		if err := expectDelim(dec, ']'); err != nil {
 			return nil, err
@@ -95,6 +99,7 @@ func decodeAuctions(r io.Reader, limit int) (*snapshot, error) {
 		if book := b.Book(); len(book) > 0 {
 			sn.books[id] = book
 			sn.tiers += len(book)
+			sn.listings += book.Auctions()
 		}
 	}
 	return sn, nil

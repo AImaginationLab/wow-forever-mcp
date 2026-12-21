@@ -141,7 +141,9 @@ type SearchResult struct {
 	Items []ItemSummary `json:"items"`
 }
 
-// SearchItems finds items whose English name matches query, lowest id first.
+// SearchItems finds items by English name. It asks for one page of up to
+// 100 hits and ranks them locally (exact name, then prefix, then all words,
+// then the rest; lowest id first within a rank) before applying limit.
 func (s *Service) SearchItems(ctx context.Context, query string, limit int) (*SearchResult, error) {
 	q, err := NormalizeQuery(query)
 	if err != nil {
@@ -154,7 +156,7 @@ func (s *Service) SearchItems(ctx context.Context, query string, limit int) (*Se
 		"name.en_US": {q},
 		"orderby":    {"id"},
 		"_page":      {"1"},
-		"_pageSize":  {strconv.Itoa(limit)},
+		"_pageSize":  {strconv.Itoa(searchPage)},
 	}
 	var raw struct {
 		Results []struct {
@@ -169,7 +171,7 @@ func (s *Service) SearchItems(ctx context.Context, query string, limit int) (*Se
 	}
 	res := &SearchResult{Query: q, Items: []ItemSummary{}}
 	for _, r := range raw.Results {
-		if len(res.Items) == limit {
+		if len(res.Items) == searchPage {
 			break
 		}
 		d := r.Data
@@ -178,5 +180,6 @@ func (s *Service) SearchItems(ctx context.Context, query string, limit int) (*Se
 			Class: d.ItemClass.Name.Name(), Subclass: d.ItemSubclass.Name.Name(),
 		})
 	}
+	res.Items = rankSearch(q, res.Items, limit)
 	return res, nil
 }

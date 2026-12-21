@@ -64,6 +64,17 @@ func (s *Server) Handle(path string, h http.HandlerFunc) {
 	s.mu.Unlock()
 }
 
+// Total counts every API request (token requests excluded).
+func (s *Server) Total() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, v := range s.hits {
+		n += v
+	}
+	return n
+}
+
 // Hits counts requests for a namespace and path.
 func (s *Server) Hits(namespace, path string) int {
 	s.mu.Lock()
@@ -122,6 +133,9 @@ func (s *Server) lookup(ns string, r *http.Request) (string, bool) {
 	case "static-forever-us":
 		if r.URL.Path == "/data/wow/search/item" {
 			q := strings.ToLower(r.URL.Query().Get("name.en_US"))
+			if q == "test dye" {
+				return DyeSearch, true
+			}
 			if strings.Contains("testcloth bolt sample sword of testing", q) {
 				return searchResult, true
 			}

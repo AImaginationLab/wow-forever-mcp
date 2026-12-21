@@ -19,7 +19,7 @@ func TestBuilderMergesAndSorts(t *testing.T) {
 		t.Fatalf("book = %+v", b)
 	}
 	for i := range want {
-		if b[i] != want[i] {
+		if !same(b[i], want[i]) {
 			t.Errorf("tier %d = %+v, want %+v", i, b[i], want[i])
 		}
 	}
@@ -126,8 +126,8 @@ func TestMerge(t *testing.T) {
 	a := book([2]int64{100, 1}, [2]int64{300, 1})
 	b := book([2]int64{100, 2}, [2]int64{200, 1})
 	m := Merge(a, b, nil)
-	want := Book{{100, 3, 2}, {200, 1, 1}, {300, 1, 1}}
-	if len(m) != 3 || m[0] != want[0] || m[1] != want[1] || m[2] != want[2] {
+	want := Book{{Unit: 100, Qty: 3, Auctions: 2}, {Unit: 200, Qty: 1, Auctions: 1}, {Unit: 300, Qty: 1, Auctions: 1}}
+	if len(m) != 3 || !same(m[0], want[0]) || !same(m[1], want[1]) || !same(m[2], want[2]) {
 		t.Errorf("merge = %+v", m)
 	}
 	if len(a) != 2 || a[0].Qty != 1 {
@@ -151,5 +151,70 @@ func TestTop(t *testing.T) {
 	}
 	if got := b.Top(10); len(got) != 3 {
 		t.Errorf("Top(10) = %+v", got)
+	}
+}
+
+func same(a, b Tier) bool { return a.Unit == b.Unit && a.Qty == b.Qty && a.Auctions == b.Auctions }
+
+func TestRegularAuctionsAreIndivisible(t *testing.T) {
+	var lot Builder
+	lot.AddLot(500, 5) // one auction: 5 units for 500 (100 each)
+	lot.Add(120, 3)    // commodities, divisible
+	b := lot.Book()
+	if c := b.CostToBuy(2); c.Bought != 5 || c.Total != 500 || c.MaxUnit != 100 || c.AvgUnit != 100 || c.ShortBy != 0 {
+		t.Errorf("need 2 from a lot of 5: %+v (the whole lot must be bought)", c)
+	}
+	if c := b.CostToBuy(7); c.Bought != 7 || c.Total != 740 || c.MaxUnit != 120 {
+		t.Errorf("need 7: %+v", c)
+	}
+
+	var mixed Builder
+	mixed.Add(100, 2)
+	mixed.AddLot(500, 5)
+	m := mixed.Book()
+	if c := m.CostToBuy(2); c.Bought != 2 || c.Total != 200 {
+		t.Errorf("divisible units at the same price go first: %+v", c)
+	}
+	if c := m.CostToBuy(3); c.Bought != 7 || c.Total != 700 {
+		t.Errorf("need 3: %+v", c)
+	}
+
+	var exact Builder
+	exact.AddLot(20001, 2) // unit 10000 rounded down, but the buyout is paid exactly
+	if c := exact.Book().CostToBuy(1); c.Total != 20001 || c.Bought != 2 {
+		t.Errorf("exact buyout: %+v", c)
+	}
+	if c := Merge(exact.Book(), nil).CostToBuy(1); c.Total != 20001 {
+		t.Errorf("merge must keep lots: %+v", c)
+	}
+
+	var small Builder
+	small.AddLot(1000, 10)
+	small.AddLot(200, 2)
+	if c := small.Book().CostToBuy(2); c.Bought != 2 || c.Total != 200 {
+		t.Errorf("smallest lot first at one price: %+v", c)
+	}
+
+	var odd Builder
+	odd.AddLot(0, 3) // bid-only: unknown
+	odd.AddLot(3, 5) // under 1c each: counts as 1c per unit for ranking, paid exactly
+	ob := odd.Book()
+	if odd.Skipped() != 1 || ob.Quantity() != 5 {
+		t.Errorf("odd lots: skipped %d, book %+v", odd.Skipped(), ob)
+	}
+	if c := ob.CostToBuy(1); c.Total != 3 {
+		t.Errorf("paid exactly: %+v", c)
+	}
+}
+
+func TestMergeDoesNotShareLots(t *testing.T) {
+	var a, b Builder
+	a.AddLot(100, 1)
+	b.AddLot(100, 1)
+	ab, bb := a.Book(), b.Book()
+	_ = Merge(ab, bb)
+	_ = Merge(ab, bb)
+	if c := ab.CostToBuy(5); c.Bought != 1 || c.Total != 100 {
+		t.Errorf("input book changed by Merge: %+v", c)
 	}
 }
