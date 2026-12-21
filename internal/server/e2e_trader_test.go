@@ -75,7 +75,7 @@ func TestCallTraderTools(t *testing.T) {
 func TestTraderErrorPaths(t *testing.T) {
 	cs, _ := connect(t, 0)
 	c := blizzardtest.Character
-	wantToolError(t, "no house", call(t, cs, "wow_find_deals", nil), "wow_list_auction_houses")
+	wantToolError(t, "no house", call(t, cs, "wow_find_deals", nil), "run the wow-choose-house skill")
 	wantToolError(t, "crafts 0", call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 501, "house_id": 116, "crafts": 0}), "crafts")
 	wantToolError(t, "crafts 201", call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 501, "house_id": 116, "crafts": 201}), "crafts")
 	wantToolError(t, "bad character", call(t, cs, "wow_character_crafts", map[string]any{"character": "x", "house_id": 116}), "character")
@@ -98,7 +98,7 @@ func TestPrompts(t *testing.T) {
 	for _, p := range list.Prompts {
 		names = append(names, p.Name)
 	}
-	if strings.Join(names, ",") != "wow-crafting-advisor,wow-deal-hunter,wow-faire-prep,wow-material-shopper" {
+	if strings.Join(names, ",") != "wow-choose-house,wow-crafting-advisor,wow-deal-hunter,wow-faire-prep,wow-material-shopper" {
 		t.Errorf("prompts: %v", names)
 	}
 	got, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-crafting-advisor",
@@ -112,12 +112,43 @@ func TestPrompts(t *testing.T) {
 			t.Errorf("prompt text lacks %q", want)
 		}
 	}
+	bare, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-choose-house"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bt := bare.Messages[0].Content.(*mcp.TextContent).Text; !strings.HasPrefix(bt, "Follow these instructions.\n\n# ") || strings.Contains(bt, "with .") {
+		t.Errorf("wow-choose-house without arguments: %q", bt[:min(len(bt), 80)])
+	}
+	withChar, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-choose-house", Arguments: map[string]string{"character": "Testy-Mctestface"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ct := withChar.Messages[0].Content.(*mcp.TextContent).Text; !strings.Contains(ct, "Follow these instructions with character: testy-mctestface.") {
+		t.Errorf("wow-choose-house with a character: %q", ct[:min(len(ct), 80)])
+	}
+	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-choose-house", Arguments: map[string]string{"character": "no"}}); err == nil {
+		t.Error("bad optional character accepted")
+	}
 	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter", Arguments: map[string]string{"house_id": "abc"}}); err == nil {
 		t.Error("bad house_id accepted")
 	}
 	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-material-shopper", Arguments: map[string]string{"character": "no"}}); err == nil {
 		t.Error("bad character accepted")
 	}
+}
+
+func TestFindAuctionHouseTool(t *testing.T) {
+	cs, _ := connect(t, 0)
+	res := call(t, cs, "wow_find_auction_house", map[string]any{"character": blizzardtest.Character})
+	wantOK(t, "find house", res, "Testy-Mctestface (Alliance, PvP): Alliance Auction House 110 (best guess from the community mapping). Neutral: Blackwater Auction House 116.")
+	var m wow.HouseMatch
+	structured(t, res, &m)
+	if m.House == nil || m.House.ID != 110 || m.KeepIt == "" {
+		t.Errorf("match: %+v", m)
+	}
+	res = call(t, cs, "wow_find_auction_house", map[string]any{"character": "nomatch-tester"})
+	wantOK(t, "find house, no match", res, "Nomatch-Tester (Horde, Hardcore): no auction house is mapped to this ruleset; candidates: 114 Horde Auction House")
+	wantToolError(t, "bad character", call(t, cs, "wow_find_auction_house", map[string]any{"character": "x"}), "character")
 }
 
 func TestHouseCompletion(t *testing.T) {
@@ -159,7 +190,7 @@ func TestSkillsExtension(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Skills) != 4 || list.ResultType != "complete" || list.TTLMs <= 0 || list.CacheScope != "public" {
+	if len(list.Skills) != 5 || list.ResultType != "complete" || list.TTLMs <= 0 || list.CacheScope != "public" {
 		t.Fatalf("skills/list: %+v", list)
 	}
 	for _, e := range list.Skills {
@@ -215,7 +246,7 @@ func TestLegacyInitializeClient(t *testing.T) {
 	}
 	wantOK(t, "legacy prices", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "House 116")
 	list, err := mcp.CallCustomMethod[*skillsListParams, *skillsListResult](ctx, cs, "skills/list", &skillsListParams{})
-	if err != nil || len(list.Skills) != 4 {
+	if err != nil || len(list.Skills) != 5 {
 		t.Errorf("skills/list on a legacy session: %v", err)
 	}
 }

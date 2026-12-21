@@ -6,7 +6,8 @@ description: Plan a WoW Forever crafting session for one character on one auctio
 # WoW Forever crafting advisor
 
 Needs the `wow-forever` MCP server. Inputs: a character (`name-surname`) and an
-auction house id (`wow_list_auction_houses` lists them; each house is its own market).
+auction house id (run `wow-choose-house` first if you don't know it; each house is
+its own market).
 
 ## Steps
 

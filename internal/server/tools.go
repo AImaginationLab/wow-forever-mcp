@@ -30,7 +30,7 @@ type recipeIn struct {
 
 type pricesIn struct {
 	ItemIDs   []int64 `json:"item_ids" jsonschema:"1 to 25 item ids"`
-	HouseID   int64   `json:"house_id,omitempty" jsonschema:"auction house id from wow_list_auction_houses; defaults to WOW_DEFAULT_HOUSE when set"`
+	HouseID   int64   `json:"house_id,omitempty" jsonschema:"auction house id (run wow-choose-house to find it); defaults to WOW_DEFAULT_HOUSE when set"`
 	RulesetID int64   `json:"ruleset_id,omitempty" jsonschema:"ruleset id (default 1)"`
 }
 
@@ -39,6 +39,10 @@ type characterIn struct {
 }
 
 func (h *handlers) registerPhase1(s *mcp.Server) {
+	addTool(s, h.log, "wow_find_auction_house", "Find a character's auction house",
+		"Find which auction house a character uses, from their faction and ruleset and the community realm-type mapping (a best guess, not official). Returns the faction house, the neutral Blackwater house of the same realm type, and how to make it the default.",
+		func(sc *jsonschema.Schema) { characterProp(sc) }, h.findHouse)
+
 	addTool(s, h.log, "wow_list_auction_houses", "List auction houses",
 		"List the auction houses of a WoW Forever ruleset: id, name, faction, and an unofficial realm type. Each house is a separate market; use the id as house_id in price tools.",
 		func(sc *jsonschema.Schema) { rulesetProp(sc) }, h.listHouses)
@@ -79,6 +83,29 @@ func (h *handlers) registerPhase1(s *mcp.Server) {
 	addTool(s, h.log, "wow_get_character_equipment", "Get character equipment",
 		"Get a character's equipped items: slot, item id, name, item level, quality, stats and effects.",
 		func(sc *jsonschema.Schema) { characterProp(sc) }, h.equipment)
+}
+
+func (h *handlers) findHouse(ctx context.Context, in characterIn) (*wow.HouseMatch, string, error) {
+	m, err := h.svc.FindAuctionHouse(ctx, in.Character)
+	if err != nil {
+		return nil, "", err
+	}
+	who := fmt.Sprintf("%s (%s, %s)", m.Name, m.Faction, m.Ruleset)
+	if m.House == nil {
+		parts := make([]string, 0, len(m.Candidates))
+		for _, x := range m.Candidates {
+			parts = append(parts, fmt.Sprintf("%d %s", x.ID, x.Name))
+		}
+		if len(parts) == 0 {
+			return m, fmt.Sprintf("%s: no auction house is mapped to this ruleset, and none is known for this faction.", who), nil
+		}
+		return m, fmt.Sprintf("%s: no auction house is mapped to this ruleset; candidates: %s.", who, strings.Join(parts, ", ")), nil
+	}
+	s := fmt.Sprintf("%s: %s %d (best guess from the community mapping).", who, m.House.Name, m.House.ID)
+	if m.NeutralHouse != nil {
+		s += fmt.Sprintf(" Neutral: %s %d.", m.NeutralHouse.Name, m.NeutralHouse.ID)
+	}
+	return m, s, nil
 }
 
 func (h *handlers) listHouses(ctx context.Context, in housesIn) (*wow.Houses, string, error) {

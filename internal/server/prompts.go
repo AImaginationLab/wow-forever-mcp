@@ -17,6 +17,7 @@ import (
 // Prompts mirror the shipped Agent Skills, for clients without skills support.
 
 var promptArgs = map[string][]*mcp.PromptArgument{
+	"wow-choose-house":     {optionalCharacterArg},
 	"wow-crafting-advisor": {characterArg, houseArg},
 	"wow-material-shopper": {characterArg, houseArg},
 	"wow-deal-hunter":      {houseArg},
@@ -25,7 +26,9 @@ var promptArgs = map[string][]*mcp.PromptArgument{
 
 var (
 	characterArg = &mcp.PromptArgument{Name: "character", Title: "Character", Description: "character as name-surname", Required: true}
-	houseArg     = &mcp.PromptArgument{Name: "house_id", Title: "Auction house", Description: "auction house id from wow_list_auction_houses (optional when WOW_DEFAULT_HOUSE is set)"}
+	houseArg     = &mcp.PromptArgument{Name: "house_id", Title: "Auction house", Description: "auction house id (run wow-choose-house to find it; optional when WOW_DEFAULT_HOUSE is set)"}
+
+	optionalCharacterArg = &mcp.PromptArgument{Name: "character", Title: "Character", Description: "character as name-surname (optional)"}
 )
 
 func (h *handlers) registerPrompts(s *mcp.Server, all []skills.Skill) {
@@ -54,6 +57,9 @@ func (h *handlers) promptHandler(sk skills.Skill, args []*mcp.PromptArgument) mc
 		var inputs []string
 		for _, a := range args {
 			v := strings.TrimSpace(given[a.Name])
+			if v == "" && !a.Required && a.Name == "character" {
+				continue
+			}
 			switch a.Name {
 			case "character":
 				slug, err := wow.NormalizeCharacter(v)
@@ -69,7 +75,11 @@ func (h *handlers) promptHandler(sk skills.Skill, args []*mcp.PromptArgument) mc
 				inputs = append(inputs, "house_id: "+house)
 			}
 		}
-		text := fmt.Sprintf("Follow these instructions with %s.\n\n%s", strings.Join(inputs, ", "), sk.Body)
+		text := "Follow these instructions"
+		if len(inputs) > 0 {
+			text += " with " + strings.Join(inputs, ", ")
+		}
+		text += ".\n\n" + sk.Body
 		return &mcp.GetPromptResult{
 			Description: sk.Description,
 			Messages:    []*mcp.PromptMessage{{Role: "user", Content: &mcp.TextContent{Text: text}}},

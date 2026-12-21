@@ -5,8 +5,8 @@ description: Scan one WoW Forever auction house for underpriced listings and for
 
 # WoW Forever deal hunter
 
-Needs the `wow-forever` MCP server. Input: an auction house id (from
-`wow_list_auction_houses`).
+Needs the `wow-forever` MCP server. Input: an auction house id (run `wow-choose-house`
+first if you don't know it).
 
 ## Steps
 
