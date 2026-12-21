@@ -75,3 +75,26 @@ func TestScrubberRemove(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// An unexported Secret field is printed by reflection, without its methods:
+// it must show an address, never the value.
+func TestSecretInUnexportedField(t *testing.T) {
+	type holder struct {
+		name string
+		s    Secret
+	}
+	h := holder{name: "x", s: New(raw)}
+	var b strings.Builder
+	slog.New(slog.NewJSONHandler(&b, nil)).Info("x", "h", h, "p", &h)
+	var t2 strings.Builder
+	slog.New(slog.NewTextHandler(&t2, nil)).Info("x", "h", h)
+	for _, o := range []string{fmt.Sprintf("%v", h), fmt.Sprintf("%+v", h), fmt.Sprintf("%#v", h), fmt.Sprintf("%+v", &h), b.String(), t2.String()} {
+		if strings.Contains(o, raw) {
+			t.Errorf("secret leaked in %q", o)
+		}
+	}
+	var zero Secret
+	if !zero.IsZero() || zero.Reveal() != "" || !New("").IsZero() {
+		t.Error("zero values")
+	}
+}

@@ -24,8 +24,13 @@ type Group[T any] struct {
 //
 // fn runs with a context that keeps ctx's values but is not cancelled when
 // any one caller gives up, so a cancelled caller cannot fail the others; fn
-// must apply its own timeouts. Each caller stops waiting when its own ctx ends.
+// must apply its own timeouts. Each caller stops waiting when its own ctx ends,
+// and a caller whose ctx is already done starts nothing.
 func (g *Group[T]) Do(ctx context.Context, key string, fn func(context.Context) (T, error)) (T, error) {
+	if err := ctx.Err(); err != nil {
+		var zero T
+		return zero, err // never start work for a caller that has gone
+	}
 	g.mu.Lock()
 	if g.calls == nil {
 		g.calls = map[string]*call[T]{}

@@ -122,3 +122,14 @@ func TestPanicBecomesError(t *testing.T) {
 		t.Fatal("want error from panicking fn")
 	}
 }
+
+func TestCancelledCallerStartsNothing(t *testing.T) {
+	var g Group[int]
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	called := false
+	_, err := g.Do(ctx, "k", func(context.Context) (int, error) { called = true; return 1, nil })
+	if !errors.Is(err, context.Canceled) || called {
+		t.Errorf("err=%v called=%v; a done caller must not start a call", err, called)
+	}
+}

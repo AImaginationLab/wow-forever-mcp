@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AImaginationLab/wow-forever-mcp/internal/flight"
 	"github.com/AImaginationLab/wow-forever-mcp/internal/secret"
 )
 
@@ -30,31 +31,48 @@ type tokenSource struct {
 	scrub   *secret.Scrubber
 	now     func() time.Time
 
-	mu      sync.Mutex
+	refresh flight.Group[string] // one token request at a time, shared
+
+	mu      sync.Mutex // guards tok and expires only; never held across I/O
 	tok     secret.Secret
 	expires time.Time
 }
 
-// Token returns a valid access token, fetching one if needed.
-func (t *tokenSource) Token(ctx context.Context) (string, error) {
+func (t *tokenSource) current() (string, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if !t.tok.IsZero() && t.now().Before(t.expires) {
-		return t.tok.Reveal(), nil
+		return t.tok.Reveal(), true
 	}
-	if err := t.limiter.Acquire(ctx); err != nil {
-		return "", err
+	return "", false
+}
+
+// Token returns a valid access token, fetching one if needed. Concurrent
+// callers share one fetch, and each stops waiting when its own ctx ends.
+func (t *tokenSource) Token(ctx context.Context) (string, error) {
+	if tok, ok := t.current(); ok {
+		return tok, nil
 	}
-	tok, ttl, err := t.fetch(ctx)
-	if err != nil {
-		return "", err
-	}
-	t.scrub.Remove(t.tok.Reveal())
-	t.scrub.Add(tok)
-	t.tok = secret.New(tok)
-	// Refresh early: a tenth of the lifetime, at most five minutes.
-	t.expires = t.now().Add(ttl - min(ttl/10, 5*time.Minute))
-	return tok, nil
+	return t.refresh.Do(ctx, "token", func(ctx context.Context) (string, error) {
+		if tok, ok := t.current(); ok { // another fetch just finished
+			return tok, nil
+		}
+		if err := t.limiter.Acquire(ctx); err != nil {
+			return "", err
+		}
+		tok, ttl, err := t.fetch(ctx)
+		if err != nil {
+			return "", err
+		}
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		t.scrub.Remove(t.tok.Reveal())
+		t.scrub.Add(tok)
+		t.tok = secret.New(tok)
+		// Refresh early: a tenth of the lifetime, at most five minutes.
+		t.expires = t.now().Add(ttl - min(ttl/10, 5*time.Minute))
+		return tok, nil
+	})
 }
 
 // Invalidate drops tok if it is still the current token (after a 401).
