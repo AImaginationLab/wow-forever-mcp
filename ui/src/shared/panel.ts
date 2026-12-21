@@ -38,7 +38,7 @@ function applyHost(ctx: McpUiHostContext | undefined): void {
 }
 
 export function startPanel(name: string, render: (data: unknown, ctx: PanelContext) => Node): void {
-  const app = new App({ name: "wow-forever-" + name, version: VERSION });
+  const app = new App({ name: "wow-forever-" + name, version: VERSION }, {}, { webMcpBridge: false });
   const root = document.getElementById("app") ?? document.body;
   const show = (node: Node): void => root.replaceChildren(node);
   const message = (text: string, cls = "status"): void => show(el("p", { class: cls }, text));

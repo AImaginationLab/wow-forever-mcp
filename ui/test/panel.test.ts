@@ -10,6 +10,7 @@ type Handlers = {
 const state: {
   app?: Handlers & { connect: ReturnType<typeof vi.fn>; callServerTool: ReturnType<typeof vi.fn> };
   connectError?: Error;
+  args?: unknown[];
 } = {};
 
 vi.mock("@modelcontextprotocol/ext-apps", () => ({
@@ -17,7 +18,8 @@ vi.mock("@modelcontextprotocol/ext-apps", () => ({
     connect = vi.fn(() => (state.connectError ? Promise.reject(state.connectError) : Promise.resolve()));
     getHostContext = vi.fn().mockReturnValue(undefined);
     callServerTool = vi.fn();
-    constructor() {
+    constructor(...args: unknown[]) {
+      state.args = args;
       state.app = this as never;
     }
   },
@@ -41,6 +43,11 @@ describe("startPanel", () => {
     startPanel("x", () => document.createTextNode("ok"));
     expect(state.app?.connect).toHaveBeenCalled();
     expect(state.app?.ontoolresult).toBeTypeOf("function");
+  });
+
+  it("turns the WebMCP bridge off", () => {
+    startPanel("x", () => document.createTextNode("ok"));
+    expect(state.args?.[2]).toEqual({ webMcpBridge: false });
   });
 
   it("shows Loading on tool input", () => {

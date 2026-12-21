@@ -34,6 +34,25 @@ function start(call: PanelContext["call"], tool: string, args: Record<string, un
   );
 }
 
+// Runs show, and gives fail the error text if it throws, so a result that
+// loaded but cannot be drawn shows a message instead of an empty panel.
+export function guarded(show: () => void, fail: (text: string) => void): void {
+  try {
+    show();
+  } catch (err) {
+    fail(rejectionText(err));
+  }
+}
+
+// Shows the result of a call run, or the error text of its rejection or of
+// the drawing itself.
+export function whenDone(run: Promise<Row>, show: (row: Row) => void, fail: (text: string) => void): void {
+  void run.then(
+    (row) => guarded(() => show(row), fail),
+    (err: unknown) => fail(rejectionText(err)),
+  );
+}
+
 export function callOnce(call: PanelContext["call"]): Calls {
   const done = new Map<string, Row>();
   const inflight = new Map<string, Promise<Row>>();

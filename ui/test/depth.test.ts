@@ -7,6 +7,12 @@ import { mount as place } from "./helpers";
 const text = (n: Node) => n.textContent ?? "";
 
 describe("renderDepth", () => {
+  it("never gives a bar a negative width", () => {
+    const n = renderDepth({ tiers: [{ unit_price: 100, quantity: -5, cumulative: 0 }, { unit_price: 200, quantity: 10, cumulative: 10 }] }) as HTMLElement;
+    const widths = [...n.querySelectorAll<HTMLElement>(".tier .bar")].map((b) => b.style.width);
+    expect(widths).toEqual(["0%", "100%"]);
+  });
+
   it("draws one bar per tier, as wide as its share of the largest tier", () => {
     const n = renderDepth(depth) as HTMLElement;
     const tiers = [...n.querySelectorAll(".tier")];

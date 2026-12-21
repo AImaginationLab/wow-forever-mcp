@@ -122,9 +122,16 @@ finder), `holidays` and `faire`. Each panel is a resource of type
   are removed, lengths are capped, and text is returned only as data fields.
 - **Panels.** No network: the resource CSP allows no outside domains, panels
   don't call `fetch`, and the build leaves out Vite's preload polyfill, which
-  contains one. Game and player text reaches the page only as text nodes; a test
-  fails on `innerHTML`, `insertAdjacentHTML`, `document.write`, `eval` and
-  similar sinks anywhere in `ui/src`. Panels call only this server's
+  contains one. Each panel also carries a meta CSP that blocks connections,
+  frames, workers, objects, `<base>` and form posts, so this holds when a host
+  sends no policy. Game and player text reaches the page only as text nodes. A
+  test fails on HTML parsers and setters (`innerHTML`, `DOMParser`,
+  `insertAdjacentHTML`, `srcdoc` and similar), string-to-code calls (`eval`,
+  `Function`, timers), `setAttribute` with a name other than `aria-*`, `role`,
+  `type` or `data-*`, assignments to `href`, `src` and `cssText`, `javascript:`
+  URLs, element tags that are not string literals, and network or navigation
+  calls, anywhere in `ui/src`. A Go test checks the built panels for network
+  calls and HTML sinks and for the meta tag. Panels call only this server's
   read-only tools, through the host (ruling 40).
 - **Supply chain.** Direct Go dependencies: the MCP Go SDK and
   `github.com/google/jsonschema-go` (see rulings). `go.sum` is committed. CI

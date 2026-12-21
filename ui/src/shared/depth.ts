@@ -24,7 +24,7 @@ export function renderDepth(depth: unknown): Node {
     for (const t of tiers) {
       const qty = num(t.quantity) ?? 0;
       const bar = el("div", { class: "bar" });
-      bar.style.width = `${(qty / most) * 100}%`;
+      bar.style.width = `${Math.max(0, (qty / most) * 100)}%`;
       ladder.append(
         el(
           "div",

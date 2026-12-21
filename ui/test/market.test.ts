@@ -68,6 +68,19 @@ describe("renderMarket: deals", () => {
     expect(drawers(n)[0]?.querySelector(".error")).not.toBeNull();
   });
 
+  it("shows the error text when a depth result that loaded cannot be drawn, and again on reopening", async () => {
+    const huge = { ...depth, tiers: Array.from({ length: 200_000 }, () => ({ unit_price: 1, quantity: 1, cumulative: 1 })) };
+    const call = vi.fn<Call>().mockResolvedValue(ok(huge));
+    const n = show(deals, call);
+    const first = rows(n)[0]!;
+    first.click();
+    await vi.waitFor(() => expect(drawers(n)[0]?.querySelector(".error")).not.toBeNull());
+    expect(drawers(n)[0]?.textContent).not.toContain("Loading");
+    first.click();
+    first.click();
+    expect(drawers(n)[0]?.querySelector(".error")).not.toBeNull();
+  });
+
   it("does not keep an isError depth result: reopening the row calls again", async () => {
     const call = vi.fn<Call>().mockResolvedValueOnce(failed("try later")).mockResolvedValueOnce(ok(depth));
     const n = show(deals, call);

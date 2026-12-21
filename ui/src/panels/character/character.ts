@@ -1,9 +1,9 @@
-import { callOnce } from "../../shared/calls";
+import { callOnce, guarded, whenDone } from "../../shared/calls";
 import { NONE } from "../../shared/columns";
 import { capitalize, isRecord, num, records, str, strings, type Row } from "../../shared/data";
 import { el } from "../../shared/dom";
 import { notesFooter } from "../../shared/notes";
-import { rejectionText, type PanelContext } from "../../shared/panel";
+import type { PanelContext } from "../../shared/panel";
 import { qualityClass } from "../../shared/quality";
 
 type TabKey = "gear" | "professions" | "house";
@@ -61,7 +61,7 @@ function professionsView(data: Row): Node[] {
     const points = num(p.skill_points) ?? 0;
     const max = num(p.max_skill_points);
     const bar = el("div", { class: "bar" });
-    bar.style.width = max ? `${Math.min(100, (points / max) * 100)}%` : "0%";
+    bar.style.width = max ? `${Math.max(0, Math.min(100, (points / max) * 100))}%` : "0%";
     const skill = el("div", { class: "skill" }, el("div", { class: "track" }, bar), el("span", {}, max === null ? String(points) : `${points} / ${max}`));
     const recipes = Array.isArray(p.known_recipes) ? p.known_recipes.length : 0;
     return [str(p.name) || NONE, skill, String(recipes)];
@@ -146,13 +146,14 @@ export function renderCharacter(data: unknown, ctx: PanelContext): Node {
   };
   const loadProfile = (): void => {
     if (calls.cached("profile") || calls.pending("profile")) return;
-    calls.run("profile", "wow_get_character", { character: slug }).then(
+    whenDone(
+      calls.run("profile", "wow_get_character", { character: slug }),
       () => {
         profileError = "";
         drawHead();
       },
-      (err: unknown) => {
-        profileError = rejectionText(err);
+      (text) => {
+        profileError = text;
         drawHead();
       },
     );
@@ -178,19 +179,21 @@ export function renderCharacter(data: unknown, ctx: PanelContext): Node {
     active = key;
     tabs.forEach((t, i) => buttons[i]!.setAttribute("aria-selected", String(t.key === key)));
     loadProfile();
+    const showError = (text: string): void => {
+      if (active === key) body.replaceChildren(el("p", { class: "small error" }, text));
+    };
     const cached = calls.cached(key);
     if (cached) {
-      body.replaceChildren(...views[key](cached));
+      guarded(() => body.replaceChildren(...views[key](cached)), showError);
       return;
     }
     body.replaceChildren(el("p", { class: "status" }, "Loading…"));
-    calls.run(key, tab.tool, { character: slug }).then(
+    whenDone(
+      calls.run(key, tab.tool, { character: slug }),
       (row) => {
         if (active === key) body.replaceChildren(...views[key](row));
       },
-      (err: unknown) => {
-        if (active === key) body.replaceChildren(el("p", { class: "small error" }, rejectionText(err)));
-      },
+      showError,
     );
   };
 

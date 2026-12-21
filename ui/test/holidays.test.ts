@@ -134,6 +134,20 @@ describe("renderHolidays: Faire plan", () => {
     expect(row.querySelector("table")).not.toBeNull();
   });
 
+  it("shows the error text, and keeps the button usable, when a plan that loaded cannot be drawn", async () => {
+    const call = vi.fn<Call>().mockResolvedValue(ok({ ...faire, notes: Array.from({ length: 200_000 }, () => "x") }));
+    const n = mount(holidays, call);
+    const button = planButtons(n)[0]!;
+    button.click();
+    const row = events(section(n, "Coming up"))[0]!;
+    await vi.waitFor(() => expect(row.querySelector(".error:not([hidden])")).not.toBeNull());
+    expect(button.disabled).toBe(false);
+    expect(row.querySelector(".plan")?.hasAttribute("hidden")).toBe(true);
+    button.click();
+    await vi.waitFor(() => expect(row.querySelector(".error:not([hidden])")).not.toBeNull());
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves today out of the call when the calendar has none", () => {
     const { today: _today, ...noToday } = holidays;
     const call = vi.fn<Call>().mockResolvedValue(ok(faire));

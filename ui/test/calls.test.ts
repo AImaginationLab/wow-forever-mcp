@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { callOnce } from "../src/shared/calls";
+import { callOnce, guarded, whenDone } from "../src/shared/calls";
 import { failed, ok, type Call } from "./helpers";
 
 describe("callOnce", () => {
@@ -62,5 +62,27 @@ describe("callOnce", () => {
     expect(call).not.toHaveBeenCalled();
     await expect(calls.run("b", "wow_tool", {})).resolves.toEqual({ b: 2 });
     expect(call).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("whenDone and guarded", () => {
+  const boom = () => {
+    throw new Error("cannot draw");
+  };
+
+  it("shows a result, or the text of a rejection", async () => {
+    const shown: string[] = [];
+    const fail = (t: string) => shown.push("fail " + t);
+    whenDone(Promise.resolve({ a: 1 }), (row) => shown.push("ok " + JSON.stringify(row)), fail);
+    whenDone(Promise.reject(new Error("no")), () => shown.push("ok"), fail);
+    await vi.waitFor(() => expect(shown).toHaveLength(2));
+    expect(shown).toEqual(['ok {"a":1}', "fail no"]);
+  });
+
+  it("turns a throwing renderer into the error text, with nothing unhandled", async () => {
+    const shown: string[] = [];
+    whenDone(Promise.resolve({}), boom, (t) => shown.push(t));
+    guarded(boom, (t) => shown.push(t));
+    await vi.waitFor(() => expect(shown).toEqual(["cannot draw", "cannot draw"]));
   });
 });

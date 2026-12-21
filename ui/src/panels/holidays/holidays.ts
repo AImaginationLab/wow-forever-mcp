@@ -1,10 +1,10 @@
-import { callOnce } from "../../shared/calls";
+import { callOnce, whenDone } from "../../shared/calls";
 import { isRecord, num, records, str, strings, type Row } from "../../shared/data";
 import { calendarDate, dateRange, dayCount } from "../../shared/dates";
 import { el } from "../../shared/dom";
 import { renderFaire } from "../../shared/faire";
 import { notesFooter } from "../../shared/notes";
-import { rejectionText, type PanelContext } from "../../shared/panel";
+import type { PanelContext } from "../../shared/panel";
 
 const ASK = "Ask Claude to choose your auction house to see the Faire plan.";
 
@@ -55,21 +55,22 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
     problem.hidden = true;
     view.hidden = true;
     button.addEventListener("click", () => {
-      if (calls.cached("plan")) {
+      if (calls.cached("plan") && view.hasChildNodes()) {
         view.hidden = !view.hidden;
         return;
       }
       button.disabled = true;
       problem.hidden = true;
       problem.textContent = "";
-      calls.run("plan", "wow_darkmoon_faire", planArgs).then(
+      whenDone(
+        calls.run("plan", "wow_darkmoon_faire", planArgs),
         (row) => {
           view.replaceChildren(renderFaire(row));
           view.hidden = false;
           button.disabled = false;
         },
-        (err: unknown) => {
-          problem.textContent = rejectionText(err);
+        (text) => {
+          problem.textContent = text;
           problem.hidden = false;
           button.disabled = false;
         },

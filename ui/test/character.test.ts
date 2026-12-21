@@ -114,6 +114,22 @@ describe("renderCharacter: tabs", () => {
     expect(rows[1]).toEqual(["Cooking", "75 / 150", "0"]);
   });
 
+  it("never gives a skill bar a negative width", async () => {
+    const odd = { ...professions, professions: [{ name: "Odd", skill_points: -5, max_skill_points: 100 }] };
+    const n = mount(profile, vi.fn<Call>(async (name) => ok(name === "wow_get_character_professions" ? odd : byTool[name])));
+    tab(n, "Professions").click();
+    await vi.waitFor(() => expect(panel(n).textContent).toContain("Odd"));
+    expect(panel(n).querySelector<HTMLElement>(".skill .track > .bar")?.style.width).toBe("0%");
+  });
+
+  it("shows the error text when a tab result that loaded cannot be drawn", async () => {
+    const huge = { ...equipment, notes: Array.from({ length: 200_000 }, () => "x") };
+    const n = mount(profile, vi.fn<Call>(async (name) => ok(name === "wow_get_character_equipment" ? huge : byTool[name])));
+    tab(n, "Gear").click();
+    await vi.waitFor(() => expect(panel(n).querySelector(".error")).not.toBeNull());
+    expect(panel(n).textContent).not.toContain("Loading");
+  });
+
   it("draws the skill bar as a block element with the width of the skill", async () => {
     const n = mount(profile);
     tab(n, "Professions").click();

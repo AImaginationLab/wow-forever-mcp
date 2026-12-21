@@ -1,8 +1,13 @@
 export type ElProps = { class?: string; title?: string };
 
+// The tags the panels use. A tag is always one of these, never from data.
+export type Tag =
+  | "button" | "div" | "footer" | "h1" | "h2" | "header" | "p" | "section" | "span" | "strong"
+  | "table" | "tbody" | "td" | "th" | "thead" | "tr";
+
 // Builds an element. Strings always become text nodes, so game and player text can never become markup.
 export function el(
-  tag: string,
+  tag: Tag,
   props: ElProps = {},
   ...children: (Node | string | null)[]
 ): HTMLElement {

@@ -1,11 +1,11 @@
-import { callOnce } from "../../shared/calls";
+import { callOnce, guarded, whenDone } from "../../shared/calls";
 import { countColumn, itemColumn, moneyColumn, nameColumn, textColumn } from "../../shared/columns";
 import { characterName, formatCount, isRecord, num, records, str, strings, type Row } from "../../shared/data";
 import { renderDepth } from "../../shared/depth";
 import { el } from "../../shared/dom";
 import { panelHeader } from "../../shared/header";
 import { notesFooter } from "../../shared/notes";
-import { rejectionText, type PanelContext } from "../../shared/panel";
+import type { PanelContext } from "../../shared/panel";
 import { sortableTable, type Column } from "../../shared/table";
 
 type Layout = {
@@ -123,16 +123,14 @@ export function renderMarket(data: unknown, ctx: PanelContext): Node {
 
     const callArgs = house === null ? args : { ...args, house_id: house };
     const key = JSON.stringify(callArgs);
+    const showError = (text: string): void => cell.replaceChildren(el("p", { class: "error" }, text));
     const kept = calls.cached(key);
     if (kept) {
-      cell.append(renderDepth(kept));
+      guarded(() => cell.append(renderDepth(kept)), showError);
       return;
     }
     cell.append(el("p", { class: "status" }, "Loading market depth…"));
-    calls.run(key, "wow_market_depth", callArgs).then(
-      (depth) => cell.replaceChildren(renderDepth(depth)),
-      (err: unknown) => cell.replaceChildren(el("p", { class: "error" }, rejectionText(err))),
-    );
+    whenDone(calls.run(key, "wow_market_depth", callArgs), (depth) => cell.replaceChildren(renderDepth(depth)), showError);
   };
 
   const table = sortableTable(layout.columns, records(data[layout.key]), {

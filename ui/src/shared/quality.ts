@@ -8,5 +8,6 @@ const classes: Record<string, string> = {
 };
 
 export function qualityClass(q?: string): string {
-  return (q && classes[q.toLowerCase()]) || "";
+  const key = q?.toLowerCase() ?? "";
+  return Object.hasOwn(classes, key) ? classes[key]! : "";
 }
