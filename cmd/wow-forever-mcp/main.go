@@ -57,6 +57,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return 1
 	}
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	slog.SetDefault(logger) // packages without a logger (e.g. flight) log here: stderr
 	for _, w := range warnings {
 		logger.Warn(w)
 	}

@@ -166,7 +166,7 @@ func rulesetProp(s *jsonschema.Schema) {
 
 func characterProp(s *jsonschema.Schema) {
 	strLen(s, "character", 5, wow.MaxCharacter)
-	s.Properties["character"].Pattern = wow.CharacterPattern
+	s.Properties["character"].Pattern = wow.CharacterSchemaPattern
 }
 
 // recoverPanics turns a panic in any handler into a JSON-RPC internal error.

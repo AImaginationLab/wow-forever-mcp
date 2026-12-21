@@ -145,10 +145,11 @@ sorted and merged into price tiers.
 
 - **Market price**: the unit price at which the cheapest 5% of listed units
   are used up, so a few one-off cheap listings cannot inflate a profit.
-- **Cost to buy N**: walk the tiers from the cheapest; `short_by` says how
-  many units are missing when too few are listed. Commodities can be bought
-  unit by unit, but a regular auction is bought whole at its buyout, so the
-  units bought can exceed the request (the output says so).
+- **Cost to buy N**: the cheapest way to get N units. Commodities can be
+  bought unit by unit, but a regular auction is bought whole at its buyout, so
+  a single cheaper unit can beat a big cheap lot, and the units bought can
+  exceed N (the output says so). `short_by` says how many units are missing
+  when too few are listed.
 - **After the cut**: every sale is counted after the auction house's 5% cut.
 - **Unknown is never 0**: a missing price makes the profit `null`, with a
   reason, instead of a guess.

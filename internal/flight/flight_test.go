@@ -3,6 +3,8 @@ package flight
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -131,5 +133,20 @@ func TestCancelledCallerStartsNothing(t *testing.T) {
 	_, err := g.Do(ctx, "k", func(context.Context) (int, error) { called = true; return 1, nil })
 	if !errors.Is(err, context.Canceled) || called {
 		t.Errorf("err=%v called=%v; a done caller must not start a call", err, called)
+	}
+}
+
+func TestPanicValueNeverInError(t *testing.T) {
+	var logs strings.Builder
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+	var g Group[int]
+	_, err := g.Do(context.Background(), "k", func(context.Context) (int, error) { panic("token=s3cr3t") })
+	if err == nil || err.Error() != "internal error" {
+		t.Errorf("err = %v, want exactly \"internal error\"", err)
+	}
+	if strings.Contains(logs.String(), "s3cr3t") || !strings.Contains(logs.String(), "string") {
+		t.Errorf("log must name the panic type only: %q", logs.String())
 	}
 }

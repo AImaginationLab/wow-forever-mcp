@@ -4,7 +4,9 @@ package flight
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 )
 
@@ -57,8 +59,11 @@ func (g *Group[T]) run(ctx context.Context, key string, c *call[T], fn func(cont
 		// A panic in fn runs in this goroutine and would kill the process;
 		// report it to the callers instead.
 		if r := recover(); r != nil {
+			// The panic value may hold request data: log its type only, and
+			// give callers a generic error.
+			slog.Error("panic in a shared call", "panic_type", fmt.Sprintf("%T", r))
 			var zero T
-			c.val, c.err = zero, fmt.Errorf("internal error: %v", r)
+			c.val, c.err = zero, errors.New("internal error")
 		}
 		g.mu.Lock()
 		delete(g.calls, key)

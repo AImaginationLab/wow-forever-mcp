@@ -16,8 +16,14 @@ import (
 // a client session over the SDK's in-memory transport.
 func connect(t *testing.T, defaultHouse int64) (*mcp.ClientSession, *blizzardtest.Server) {
 	t.Helper()
+	return connectBudget(t, defaultHouse, 5000)
+}
+
+// connectBudget is connect with an hourly request cap.
+func connectBudget(t *testing.T, defaultHouse int64, perHour int) (*mcp.ClientSession, *blizzardtest.Server) {
+	t.Helper()
 	fake := blizzardtest.New(t)
-	svc := wow.New(fake.Client(t, 50, 5000), "us", nil)
+	svc := wow.New(fake.Client(t, 50, perHour), "us", nil)
 	srv := New(Options{Service: svc, DefaultHouse: defaultHouse, Version: "test"})
 	ctx := context.Background()
 	st, ct := mcp.NewInMemoryTransports()
@@ -199,6 +205,7 @@ func TestPhase1ErrorPaths(t *testing.T) {
 	wantToolError(t, "missing item", call(t, cs, "wow_get_item", map[string]any{"item_id": 9999}), "wow_search_items")
 	wantToolError(t, "missing recipe", call(t, cs, "wow_get_recipe", map[string]any{"recipe_id": 777}), "no recipe")
 	wantToolError(t, "bad character", call(t, cs, "wow_get_character", map[string]any{"character": "../../etc/passwd"}), "/properties/character: pattern")
+	wantToolError(t, "digit in character", call(t, cs, "wow_get_character", map[string]any{"character": "test1-mctestface"}), "name-surname")
 	wantToolError(t, "unknown character", call(t, cs, "wow_get_character", map[string]any{"character": "nobody-atall"}), "not found")
 	wantToolError(t, "short query", call(t, cs, "wow_search_items", map[string]any{"query": "x"}), "query")
 	wantToolError(t, "big limit", call(t, cs, "wow_search_items", map[string]any{"query": "test", "limit": 99}), "limit")

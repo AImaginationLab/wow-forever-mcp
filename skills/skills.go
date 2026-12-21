@@ -59,25 +59,43 @@ func frontmatterLine(line string) (string, string, error) {
 	if line == "" || line[0] == ' ' || line[0] == '\t' {
 		return "", "", fmt.Errorf("frontmatter line %q: nested or indented YAML is not supported", line)
 	}
-	k, v, ok := strings.Cut(line, ":")
+	k, v, ok := strings.Cut(line, ": ") // YAML needs a space after the colon
 	k, v = strings.TrimSpace(k), strings.TrimSpace(v)
 	if !ok || !keyPattern.MatchString(k) {
-		return "", "", fmt.Errorf("frontmatter line %q: want key: value", line)
+		return "", "", fmt.Errorf("frontmatter line %q: want \"key: value\"", line)
 	}
 	if v == "" {
 		return "", "", fmt.Errorf("frontmatter %q: empty or nested values are not supported", k)
 	}
 	if q := v[0]; q == '"' || q == '\'' {
-		inner := v[1:]
-		if len(v) < 2 || v[len(v)-1] != q || strings.ContainsRune(inner[:len(inner)-1], rune(q)) || strings.Contains(v, "\\") {
+		if len(v) < 2 || v[len(v)-1] != q || strings.ContainsRune(v[1:len(v)-1], rune(q)) || strings.Contains(v, "\\") {
 			return "", "", fmt.Errorf("frontmatter %q: quote the value once, without escapes", k)
 		}
-		return k, inner[:len(inner)-1], nil
+		return k, v[1 : len(v)-1], nil
 	}
-	if strings.Contains(v, ": ") || strings.Contains(v, " #") || strings.ContainsAny(v[:1], "[]{}&*!|>%@`,?-") {
-		return "", "", fmt.Errorf("frontmatter %q: quote this value, it is not a plain YAML scalar", k)
+	if !plainScalar(v) {
+		return "", "", fmt.Errorf("frontmatter %q: quote this value; YAML would not read it as plain text", k)
 	}
 	return k, v, nil
+}
+
+// yamlNonString matches plain scalars YAML reads as something other than a
+// string: booleans, null and numbers (YAML 1.1 and 1.2 forms).
+var yamlNonString = regexp.MustCompile(`(?i)^(y|n|yes|no|on|off|true|false|null|~|[-+]?(\d[\d_]*(\.\d*)?|\.\d+)(e[-+]?\d+)?|0x[0-9a-f_]+|0o?[0-7_]+|0b[01_]+|[-+]?\.(inf|nan))$`)
+
+// plainScalar reports whether YAML reads v, unquoted, as exactly the string v.
+func plainScalar(v string) bool {
+	switch {
+	case strings.ContainsAny(v[:1], "[]{}&*!|>%@`,?-#'\""):
+		return false // a leading indicator character
+	case strings.Contains(v, ": ") || strings.HasSuffix(v, ":"):
+		return false // a mapping
+	case strings.Contains(v, " #") || strings.Contains(v, "\t#"):
+		return false // a comment
+	case yamlNonString.MatchString(v):
+		return false
+	}
+	return true
 }
 
 // parse reads simple "key: value" YAML frontmatter between --- lines.
