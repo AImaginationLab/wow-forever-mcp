@@ -1,14 +1,10 @@
 # wow-forever-mcp
 
-Let Claude look things up in WoW Forever for you: what an item does, what a recipe needs, what your character has on, and what things cost on the auction house.
+wow-forever-mcp is an MCP server for World of Warcraft Forever. It lets an AI assistant read item and recipe details, auction house prices, and public character profiles from Blizzard's official WoW Forever API.
 
-> **You:** What can my character craft for a profit right now?
->
-> **Claude:** Green Linen Bracers are your best bet: about 9s 47c profit each after the auction house cut, with 85 listed. Heavy Linen Gloves are next at 2s each.
+It runs on your own computer, uses your own free Blizzard API client, and only reads data. It can't change anything in the game or on your account.
 
-It's a small server you run on your own computer. It reads Blizzard's official WoW Forever API with your own free API key and never changes anything.
-
-*Unofficial. Not affiliated with Blizzard Entertainment. World of Warcraft and Battle.net are trademarks of Blizzard Entertainment, Inc.*
+**Disclaimer:** This is an unofficial fan project. It isn't affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and Battle.net are trademarks or registered trademarks of Blizzard Entertainment, Inc. Prices and other data come from Blizzard's API and can be out of date or wrong, so check in game before you buy or sell.
 
 ## Quick start
 
