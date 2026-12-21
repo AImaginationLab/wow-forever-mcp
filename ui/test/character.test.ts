@@ -4,7 +4,7 @@ import profile from "./fixtures/wow_get_character.json";
 import equipment from "./fixtures/wow_get_character_equipment.json";
 import professions from "./fixtures/wow_get_character_professions.json";
 import house from "./fixtures/wow_find_auction_house.json";
-import { failed, mount as place, ok, type Call } from "./helpers";
+import { failed, mount as place, ok, unreadable, type Call } from "./helpers";
 
 const byTool: Record<string, unknown> = {
   wow_get_character: profile,
@@ -123,7 +123,7 @@ describe("renderCharacter: tabs", () => {
   });
 
   it("shows the error text when a tab result that loaded cannot be drawn", async () => {
-    const huge = { ...equipment, notes: Array.from({ length: 200_000 }, () => "x") };
+    const huge = unreadable(equipment, "notes");
     const n = mount(profile, vi.fn<Call>(async (name) => ok(name === "wow_get_character_equipment" ? huge : byTool[name])));
     tab(n, "Gear").click();
     await vi.waitFor(() => expect(panel(n).querySelector(".error")).not.toBeNull());

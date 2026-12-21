@@ -9,6 +9,16 @@ export const ok = (structuredContent: unknown): CallToolResult => ({
   structuredContent: structuredContent as Record<string, unknown>,
 });
 
+// A copy of a fixture whose property throws when read, so a renderer that reads it throws at once.
+export function unreadable<T extends object>(value: T, key: string): T {
+  return Object.defineProperty({ ...value }, key, {
+    enumerable: true,
+    get() {
+      throw new Error("cannot draw");
+    },
+  });
+}
+
 // An isError result with one text block.
 export const failed = (text: string): CallToolResult => ({ isError: true, content: [{ type: "text", text }] });
 

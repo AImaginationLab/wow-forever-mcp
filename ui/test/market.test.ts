@@ -5,7 +5,7 @@ import flips from "./fixtures/wow_vendor_flips.json";
 import crafts from "./fixtures/wow_character_crafts.json";
 import materials from "./fixtures/wow_profession_materials.json";
 import depth from "./fixtures/wow_market_depth.json";
-import { drawers, failed, headers, mount, ok, rows, type Call } from "./helpers";
+import { drawers, failed, headers, mount, ok, rows, unreadable, type Call } from "./helpers";
 
 const show = (data: unknown, call: Call = vi.fn<Call>()) => mount(renderMarket(data, { call }));
 
@@ -69,7 +69,7 @@ describe("renderMarket: deals", () => {
   });
 
   it("shows the error text when a depth result that loaded cannot be drawn, and again on reopening", async () => {
-    const huge = { ...depth, tiers: Array.from({ length: 200_000 }, () => ({ unit_price: 1, quantity: 1, cumulative: 1 })) };
+    const huge = unreadable(depth, "tiers");
     const call = vi.fn<Call>().mockResolvedValue(ok(huge));
     const n = show(deals, call);
     const first = rows(n)[0]!;

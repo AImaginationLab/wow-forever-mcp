@@ -3,7 +3,7 @@ import { renderHolidays } from "../src/panels/holidays/holidays";
 import holidays from "./fixtures/wow_holidays.json";
 import faire from "./fixtures/wow_darkmoon_faire.json";
 
-import { failed, mount as place, ok, type Call } from "./helpers";
+import { failed, mount as place, ok, unreadable, type Call } from "./helpers";
 
 const mount = (data: unknown, call: Call = vi.fn<Call>()) => place(renderHolidays(data, { call }));
 const section = (n: HTMLElement, title: string) => [...n.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === title);
@@ -135,7 +135,7 @@ describe("renderHolidays: Faire plan", () => {
   });
 
   it("shows the error text, and keeps the button usable, when a plan that loaded cannot be drawn", async () => {
-    const call = vi.fn<Call>().mockResolvedValue(ok({ ...faire, notes: Array.from({ length: 200_000 }, () => "x") }));
+    const call = vi.fn<Call>().mockResolvedValue(ok(unreadable(faire, "notes")));
     const n = mount(holidays, call);
     const button = planButtons(n)[0]!;
     button.click();
