@@ -185,3 +185,37 @@ func TestSkillsExtension(t *testing.T) {
 		t.Errorf("unknown skill: %v", err)
 	}
 }
+
+// TestLegacyInitializeClient covers clients that still open with the
+// 2025-11-25 initialize handshake.
+func TestLegacyInitializeClient(t *testing.T) {
+	fake := blizzardtest.New(t)
+	srv := New(Options{Service: wow.New(fake.Client(t, 50, 5000), "us", nil), DefaultHouse: blizzardtest.House})
+	ctx := context.Background()
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := mcp.NewClient(&mcp.Implementation{Name: "legacy", Version: "test"}, nil)
+	must(mcp.AddSendingCustomMethod[*skillsListParams, *skillsListResult](client, "skills/list"))
+	cs, err := client.Connect(ctx, ct, &mcp.ClientSessionOptions{ProtocolVersion: "2025-11-25"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cs.Close(); _ = ss.Wait() }()
+	init := cs.InitializeResult()
+	if init == nil || init.ProtocolVersion != "2025-11-25" || init.Capabilities.Tools == nil ||
+		init.Capabilities.Extensions[SkillsExtension] == nil || init.Capabilities.Logging != nil {
+		t.Fatalf("initialize: %+v", init)
+	}
+	tools, err := cs.ListTools(ctx, &mcp.ListToolsParams{})
+	if err != nil || len(tools.Tools) != len(allTools) {
+		t.Fatalf("tools: %v", err)
+	}
+	wantOK(t, "legacy prices", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "House 116")
+	list, err := mcp.CallCustomMethod[*skillsListParams, *skillsListResult](ctx, cs, "skills/list", &skillsListParams{})
+	if err != nil || len(list.Skills) != 4 {
+		t.Errorf("skills/list on a legacy session: %v", err)
+	}
+}
