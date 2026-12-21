@@ -65,7 +65,7 @@ func (s *Service) FindDeals(ctx context.Context, rulesetID, houseID int64, maxRa
 			continue
 		}
 		units, auctions := book.AtOrBelow(threshold)
-		cost := book.CostToBuy(units).Total
+		cost := book.CostAtOrBelow(threshold) // every deal listing, whole auctions at their buyout
 		revenue := afterCut(market * units)
 		if profit := revenue - cost; profit >= minProfit && profit > 0 {
 			out.Deals = append(out.Deals, Deal{
@@ -83,11 +83,21 @@ func (s *Service) FindDeals(ctx context.Context, rulesetID, houseID int64, maxRa
 	for _, d := range out.Deals {
 		ids = append(ids, d.ItemID)
 	}
-	items, _ := s.items(ctx, ids) // names are optional: a failed lookup leaves one empty
+	items, lookups := s.items(ctx, ids) // names are optional
+	blank := 0
 	for i := range out.Deals {
 		if it := items[out.Deals[i].ItemID]; it.item != nil {
 			out.Deals[i].Name = it.item.Name
+		} else {
+			blank++
 		}
+	}
+	if blank > 0 {
+		why := lookups.stopped
+		if why == "" && lookups.firstErr != nil {
+			why = lookups.firstErr.Error()
+		}
+		out.Notes = append(out.Notes, fmt.Sprintf("name left blank for %d item(s): %s; use wow_get_item for the name", blank, why))
 	}
 	return out, nil
 }
@@ -111,6 +121,9 @@ func (s *Service) items(ctx context.Context, ids []int64) (map[int64]itemResult,
 	results := make([]itemResult, len(uniq))
 	r := fanOut(ctx, len(uniq), func(ctx context.Context, i int) error {
 		it, err := s.Item(ctx, uniq[i])
+		if err != nil && ctx.Err() != nil {
+			return err // cut off: leave the result empty, so it reads as not looked up
+		}
 		results[i] = itemResult{it, err} // one writer per index; read after fanOut returns
 		return err
 	})
@@ -185,6 +198,9 @@ func (s *Service) VendorFlips(ctx context.Context, rulesetID, houseID, minProfit
 			out.Skipped = append(out.Skipped, Skipped{ItemID: g.ID, Name: g.Name, Reason: reason})
 		}
 		switch {
+		case res.item == nil && res.err == nil:
+			skip("not looked up (stopped early: " + cmp.Or(lookups.stopped, "unknown reason") + ")")
+			continue
 		case errors.Is(res.err, blizzard.ErrNotFound):
 			skip("item not found in the API")
 			continue

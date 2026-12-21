@@ -17,6 +17,7 @@ type CraftRank struct {
 	Profit          *Money   `json:"profit,omitempty" jsonschema:"for one craft; null when unknown"`
 	MarginPct       *float64 `json:"margin_pct,omitempty"`
 	Reason          string   `json:"reason,omitempty" jsonschema:"why profit is null"`
+	Note            string   `json:"note,omitempty" jsonschema:"e.g. a reagent only sold in whole auctions larger than needed"`
 }
 
 // Crafts is a character's recipes ranked by profit for one craft.
@@ -80,6 +81,12 @@ func (s *Service) CharacterCrafts(ctx context.Context, character string, ruleset
 		}
 		if p.Profit == nil && len(p.Reasons) > 0 {
 			cr.Reason = p.Reasons[0]
+		}
+		for _, rg := range p.Reagents {
+			if rg.Overshoot {
+				cr.Note = rg.Name + ": " + rg.Note
+				break
+			}
 		}
 		ranks = append(ranks, cr)
 	}

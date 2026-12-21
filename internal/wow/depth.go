@@ -2,7 +2,6 @@ package wow
 
 import (
 	"context"
-	"fmt"
 	"math"
 )
 
@@ -86,7 +85,7 @@ func (s *Service) MarketDepth(ctx context.Context, rulesetID, houseID, itemID, q
 		case c.ShortBy > 0:
 			d.Buy.Note = "not enough listed: the total covers what is listed"
 		case c.Bought > quantity:
-			d.Buy.Note = fmt.Sprintf("regular auctions are bought whole: %d units bought for %d asked", c.Bought, quantity)
+			d.Buy.Note = overshootNote(c.Bought, quantity)
 		}
 	}
 	if ok {

@@ -31,6 +31,12 @@ func ValidateID(name string, v int64) error {
 // (accented letters included) joined by a hyphen.
 const CharacterPattern = `^\p{L}{2,24}-\p{L}{2,24}$`
 
+// CharacterSchemaPattern is the looser, portable pattern for the input
+// schema: \p{L} is not understood by every JSON Schema validator, so the
+// schema only checks the shape (two parts, no spaces or extra hyphens) and
+// NormalizeCharacter applies CharacterPattern with an actionable message.
+const CharacterSchemaPattern = `^[^-\s]{2,24}-[^-\s]{2,24}$`
+
 // MaxProfitCopper caps min_profit_copper (1 billion gold).
 const MaxProfitCopper int64 = 10_000_000_000_000
 

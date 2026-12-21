@@ -179,13 +179,14 @@ func TestDarkmoonFaire(t *testing.T) {
 		TurnIns: []FaireTurnIn{
 			{ID: blizzardtest.TurnInListed, Name: "Test Pelt", Qty: 5, Tickets: 4, Rep: "only while reputation is at most 1100"},
 			{ID: 2022, Name: "Missing Plume", Qty: 5, Tickets: 12},
+			{ID: blizzardtest.ItemHelm, Name: "Helm Turn-in", Qty: 1, Tickets: 1}, // listed as one auction of 2
 		},
 	}
 	f, err := s.DarkmoonFaire(context.Background(), 1, house, day("2026-12-20"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Schedule.Opens != "2027-01-04" || len(f.Decks) != 3 || len(f.TurnIns) != 2 {
+	if f.Schedule.Opens != "2027-01-04" || len(f.Decks) != 3 || len(f.TurnIns) != 3 {
 		t.Fatalf("faire: %+v", f)
 	}
 	build, buy, miss := f.Decks[0], f.Decks[1], f.Decks[2]
@@ -198,7 +199,10 @@ func TestDarkmoonFaire(t *testing.T) {
 	if miss.CardsCost != nil || miss.Net != nil || miss.MissingCards != 1 || !strings.HasPrefix(miss.Verdict, "Can't build") {
 		t.Errorf("missing: %+v", miss)
 	}
-	pelt, plume := f.TurnIns[0], f.TurnIns[1]
+	pelt, helm, plume := f.TurnIns[0], f.TurnIns[1], f.TurnIns[2]
+	if helm.Cost == nil || helm.Cost.Copper != 20001 || !strings.Contains(helm.Note, "whole") {
+		t.Errorf("helm turn-in overshoot note: %+v", helm)
+	}
 	if pelt.PerTicket == nil || pelt.PerTicket.Copper != 1250 || pelt.Cost.Copper != 5000 || pelt.Rep == "" {
 		t.Errorf("pelt: %+v", pelt)
 	}
@@ -214,7 +218,43 @@ func TestDepthWholeAuctions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Buy.Bought != 2 || d.Buy.Total.Copper != 20001 || !strings.Contains(d.Buy.Note, "bought whole") {
+	if d.Buy.Bought != 2 || d.Buy.Total.Copper != 20001 || !strings.Contains(d.Buy.Note, "whole auctions") {
 		t.Errorf("buy 1 helm: %+v", d.Buy)
+	}
+}
+
+func TestFindDealsNotesBlankNames(t *testing.T) {
+	fake := blizzardtest.New(t)
+	// 3 requests: the token and both snapshots. The name lookup has no budget left.
+	s := New(fake.Client(t, 50, 3), "us", nil)
+	d, err := s.FindDeals(context.Background(), 1, house, 0.7, 10000, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Deals) != 1 || d.Deals[0].Name != "" || !strings.Contains(strings.Join(d.Notes, " "), "name") {
+		t.Errorf("deals %+v notes %v", d.Deals, d.Notes)
+	}
+}
+
+func TestVendorFlipsStoppedEarly(t *testing.T) {
+	fake := blizzardtest.New(t)
+	s := New(fake.Client(t, 50, 4), "us", nil) // token + 2 snapshots + 1 lookup
+	goods := []VendorGood{{ID: 1007, Name: "Test Thread", VendorType: "Trade Supplies"}}
+	for id := int64(5001); id <= 5040; id++ {
+		goods = append(goods, VendorGood{ID: id, Name: "Filler", VendorType: "None"})
+	}
+	s.vendorGoods = goods
+	f, err := s.VendorFlips(context.Background(), 1, house, 1, 25)
+	if err != nil {
+		t.Fatalf("a stopped fan-out must give partial results, not an error: %v", err)
+	}
+	stopped := 0
+	for _, sk := range f.Skipped {
+		if strings.HasPrefix(sk.Reason, "not looked up (stopped early: ") {
+			stopped++
+		}
+	}
+	if stopped == 0 || len(f.Skipped)+len(f.Flips) != len(goods) {
+		t.Errorf("flips %d, skipped %+v", len(f.Flips), f.Skipped)
 	}
 }

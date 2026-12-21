@@ -179,36 +179,6 @@ type Cost struct {
 // Known reports whether every wanted unit could be bought.
 func (c Cost) Known() bool { return c.ShortBy == 0 }
 
-// CostToBuy walks the tiers from the cheapest to buy n units. Commodity
-// units are divisible; a regular auction (lot) is bought whole at its exact
-// buyout. At one price, divisible units go first, then the smallest lots.
-func (b Book) CostToBuy(n int64) Cost {
-	c := Cost{Wanted: n}
-	for _, t := range b {
-		if c.Bought >= n {
-			break
-		}
-		if take := min(t.Qty-t.lotQty(), n-c.Bought); take > 0 {
-			c.Bought += take
-			c.Total += take * t.Unit
-			c.MaxUnit = t.Unit
-		}
-		for _, l := range t.lots {
-			if c.Bought >= n {
-				break
-			}
-			c.Bought += l.Qty
-			c.Total += l.Price
-			c.MaxUnit = t.Unit
-		}
-	}
-	if c.Bought > 0 {
-		c.AvgUnit = (c.Total + c.Bought/2) / c.Bought
-	}
-	c.ShortBy = max(n-c.Bought, 0)
-	return c
-}
-
 // AtOrBelow counts the units and auctions listed at or below unit.
 func (b Book) AtOrBelow(unit int64) (qty, auctions int64) {
 	for _, t := range b {

@@ -43,13 +43,19 @@ func (r fanResult) notes(what string) []string {
 
 // fanOut calls fn(ctx, i) for i in [0, n) on lookupWorkers workers. It stops
 // dispatching when ctx ends, at callDeadline, or after maxConsecutiveErrors
-// non-404 errors in a row. A panic in fn becomes an error for that index.
+// non-404 errors in a row (lookups in flight then still finish). Lookups cut
+// off by the deadline or a cancel count as neither done nor failed. A panic
+// in fn becomes an error for that index.
 func fanOut(parent context.Context, n int, fn func(context.Context, int) error) fanResult {
 	ctx, cancel := context.WithTimeout(parent, callDeadline)
 	defer cancel()
 	r := fanResult{total: n}
 	var mu sync.Mutex
 	streak := 0
+	// An error streak only stops dispatching: lookups already in flight may
+	// still succeed and are kept. The deadline and a caller cancel abort them.
+	stop := make(chan struct{})
+	var stopOnce sync.Once
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for range min(lookupWorkers, n) {
@@ -57,6 +63,13 @@ func fanOut(parent context.Context, n int, fn func(context.Context, int) error) 
 			for i := range jobs {
 				err := safeCall(ctx, i, fn)
 				mu.Lock()
+				if err != nil && ctx.Err() != nil {
+					// Cut off by the deadline or a cancel: not done, not a failure.
+					// (Errors from the API client are scrubbed and do not wrap
+					// ctx errors, so the fan-out's own ctx decides.)
+					mu.Unlock()
+					continue
+				}
 				r.done++
 				switch {
 				case err == nil:
@@ -71,7 +84,7 @@ func fanOut(parent context.Context, n int, fn func(context.Context, int) error) 
 					r.firstErr = cmp.Or(r.firstErr, err)
 					if streak >= maxConsecutiveErrors && r.stopped == "" {
 						r.stopped = fmt.Sprintf("%d lookups failed in a row (%v)", streak, err)
-						cancel()
+						stopOnce.Do(func() { close(stop) })
 					}
 				}
 				mu.Unlock()
@@ -80,12 +93,19 @@ func fanOut(parent context.Context, n int, fn func(context.Context, int) error) 
 	}
 dispatch:
 	for i := range n {
+		select {
+		case <-stop:
+			break dispatch
+		default:
+		}
 		if ctx.Err() != nil {
 			break
 		}
 		select {
 		case jobs <- i:
 		case <-ctx.Done():
+			break dispatch
+		case <-stop:
 			break dispatch
 		}
 	}

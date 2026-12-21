@@ -100,6 +100,10 @@ func TestCharacterCrafts(t *testing.T) {
 		c.Crafts[1].RecipeID != 502 || c.Crafts[2].RecipeID != 503 || c.Crafts[2].Profit != nil || c.Crafts[2].Reason == "" {
 		t.Errorf("ranking (profit, nulls last): %+v", c.Crafts)
 	}
+	// Recipe 503 needs 1 helm, listed only as one auction of 2.
+	if !strings.Contains(c.Crafts[2].Note, "whole") || c.Crafts[0].Note != "" {
+		t.Errorf("overshoot note: %q / %q", c.Crafts[2].Note, c.Crafts[0].Note)
+	}
 	capped, err := s.CharacterCrafts(ctx, blizzardtest.Character, 1, house, 1, 2)
 	if err != nil {
 		t.Fatal(err)
@@ -118,10 +122,13 @@ func TestProfessionMaterials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Materials) != 3 {
+	if len(m.Materials) != 4 {
 		t.Fatalf("materials: %+v", m.Materials)
 	}
-	dust, cloth, unob := m.Materials[0], m.Materials[1], m.Materials[2]
+	dust, cloth, helm, unob := m.Materials[0], m.Materials[1], m.Materials[2], m.Materials[3]
+	if helm.ItemID != blizzardtest.ItemHelm || helm.UsedBy != 1 {
+		t.Errorf("helm: %+v", helm)
+	}
 	if dust.ItemID != 1005 || !dust.Deal || dust.DealUnits != 1 || dust.Cheapest.Copper != 2 || dust.Market.Copper != 7 {
 		t.Errorf("dust (a deal, first): %+v", dust)
 	}

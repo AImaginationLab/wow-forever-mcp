@@ -70,6 +70,7 @@ type DeckValue struct {
 	Net          *Money `json:"net,omitempty" jsonschema:"deck after the cut minus the cards' cost"`
 	MissingCards int    `json:"missing_cards,omitempty"`
 	Verdict      string `json:"verdict" jsonschema:"Build, Buy the deck, No profit after the 5% AH cut, or why it is unknown"`
+	Note         string `json:"note,omitempty"`
 }
 
 // TurnInValue is the cost per prize ticket of a turn-in item.
@@ -82,6 +83,7 @@ type TurnInValue struct {
 	PerTicket *Money `json:"cost_per_ticket,omitempty"`
 	ShortBy   int64  `json:"short_by,omitempty"`
 	Rep       string `json:"rep_requirement,omitempty"`
+	Note      string `json:"note,omitempty"`
 }
 
 // Faire is the answer of wow_darkmoon_faire.
@@ -120,10 +122,15 @@ func (s *Service) DarkmoonFaire(ctx context.Context, rulesetID, houseID int64, t
 		v := DeckValue{DeckID: d.ID, Name: d.Name, Trinket: d.Trinket}
 		var cards int64
 		for _, c := range d.Cards {
-			if cheapest, ok := m.book(c.ID).Cheapest(); ok {
-				cards += cheapest
-			} else {
+			buy := m.book(c.ID).CostToBuy(1)
+			switch {
+			case buy.Bought == 0:
 				v.MissingCards++
+			default:
+				cards += buy.Total
+				if buy.Bought > 1 && v.Note == "" {
+					v.Note = c.Name + ": " + overshootNote(buy.Bought, 1)
+				}
 			}
 		}
 		var cardsCost, net, deckCheapest *int64
@@ -151,6 +158,9 @@ func (s *Service) DarkmoonFaire(ctx context.Context, rulesetID, houseID int64, t
 		if c.Known() && c.Bought > 0 {
 			v.Cost = ptr(NewMoney(c.Total))
 			v.PerTicket = ptr(NewMoney((c.Total + ti.Tickets/2) / ti.Tickets))
+			if c.Bought > ti.Qty {
+				v.Note = overshootNote(c.Bought, ti.Qty)
+			}
 		} else {
 			v.ShortBy = c.ShortBy
 		}
