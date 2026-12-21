@@ -1,0 +1,33 @@
+# GoReleaser configuration. Releases are cut by maintainers; nothing here runs in CI.
+version: 2
+
+project_name: wow-forever-mcp
+
+builds:
+  - id: wow-forever-mcp
+    main: ./cmd/wow-forever-mcp
+    binary: wow-forever-mcp
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - SECURITY.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
