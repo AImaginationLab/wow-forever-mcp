@@ -15,16 +15,24 @@ const Redacted = "[REDACTED]"
 
 // Secret is a string that prints, logs and marshals as [REDACTED].
 // Use Reveal only where the value must be sent to Blizzard.
-type Secret struct{ v string }
+//
+// The value sits behind a pointer, so even reflection-based printing of an
+// unexported Secret field (which cannot call its methods) shows an address.
+type Secret struct{ p *string }
 
 // New wraps a sensitive value.
-func New(v string) Secret { return Secret{v: v} }
+func New(v string) Secret { return Secret{p: &v} }
 
 // Reveal returns the raw value.
-func (s Secret) Reveal() string { return s.v }
+func (s Secret) Reveal() string {
+	if s.p == nil {
+		return ""
+	}
+	return *s.p
+}
 
 // IsZero reports whether the value is empty.
-func (s Secret) IsZero() bool { return s.v == "" }
+func (s Secret) IsZero() bool { return s.Reveal() == "" }
 
 // String implements fmt.Stringer.
 func (Secret) String() string { return Redacted }

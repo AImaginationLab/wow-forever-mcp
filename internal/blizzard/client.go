@@ -73,6 +73,9 @@ type Request struct {
 	Path      string        // escaped path, built from validated values
 	Query     url.Values    // optional; locale is added
 	TTL       time.Duration // cache lifetime for GetJSON; 0 = no caching
+	// NotFoundTTL caches a 404 for GetJSON, so unknown ids and namespace
+	// fallbacks are not requested again; 0 = do not cache 404s.
+	NotFoundTTL time.Duration
 }
 
 // New builds a client. It makes no network calls.
@@ -132,6 +135,9 @@ func (c *Client) GetJSON(ctx context.Context, r Request) ([]byte, error) {
 	}
 	key := r.Namespace + " " + u
 	if v, ok := c.cache.Get(key); ok {
+		if _, gone := v.(notFound); gone {
+			return nil, ErrNotFound
+		}
 		return v.([]byte), nil
 	}
 	return c.flight.Do(ctx, key, func(ctx context.Context) ([]byte, error) {
@@ -141,6 +147,9 @@ func (c *Client) GetJSON(ctx context.Context, r Request) ([]byte, error) {
 			body, err = io.ReadAll(limitReader(resp.Body, c.jsonLimit))
 			return err
 		})
+		if errors.Is(err, ErrNotFound) {
+			c.cache.Set(key, notFound{}, int64(len(key)+64), r.NotFoundTTL)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -148,6 +157,9 @@ func (c *Client) GetJSON(ctx context.Context, r Request) ([]byte, error) {
 		return body, nil
 	})
 }
+
+// notFound is the cached marker of a 404.
+type notFound struct{}
 
 // GetStream makes a conditional GET and hands a 200 body (size-capped) to fn
 // as a stream. It reports the Last-Modified header, or notModified on a 304.

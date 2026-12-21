@@ -322,3 +322,85 @@ func TestGuardBlocksOtherHosts(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRetryAfter(t *testing.T) {
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	cases := map[string]time.Duration{
+		"":                               0,
+		"5":                              5 * time.Second,
+		"-3":                             0,
+		"junk":                           0,
+		"99999999999999999":              time.Hour, // clamped, never overflows
+		"Sun, 20 Dec 2026 10:00:30 GMT":  30 * time.Second,
+		"Sunday, 20-Dec-26 10:01:00 GMT": time.Minute,      // RFC 850
+		"Sun Dec 20 10:00:10 2026":       10 * time.Second, // ANSI C
+		"Sun, 20 Dec 2026 09:00:00 GMT":  0,
+	}
+	for in, want := range cases {
+		if got := parseRetryAfter(in, now); got != want {
+			t.Errorf("parseRetryAfter(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestHugeRetryAfterFailsInsteadOfSpinning(t *testing.T) {
+	h := newHarness(t)
+	h.handle("/a", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "99999999999999999")
+		w.WriteHeader(429)
+	})
+	c := h.client(50, 1000)
+	if _, err := c.GetJSON(context.Background(), Request{Namespace: "n", Path: "/a"}); err == nil {
+		t.Fatal("want error")
+	}
+	if h.hitCount("/a") != 1 || len(h.sleeps) != 0 {
+		t.Errorf("hits=%d sleeps=%v", h.hitCount("/a"), h.sleeps)
+	}
+}
+
+func TestSlowTokenFetchHonoursCallerContext(t *testing.T) {
+	h := newHarness(t)
+	h.handle("/a", jsonOK(`{}`))
+	h.tokenGate = make(chan struct{})
+	c := h.client(50, 1000)
+	first := make(chan error, 1)
+	go func() {
+		_, err := c.GetJSON(context.Background(), Request{Namespace: "n", Path: "/a"})
+		first <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // the first fetch is now waiting at the token endpoint
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := c.GetJSON(ctx, Request{Namespace: "n", Path: "/b"})
+	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+		t.Errorf("second caller: err=%v after %v; must not wait for the first caller's token fetch", err, time.Since(start))
+	}
+	close(h.tokenGate)
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+	if n := h.tokens.Load(); n != 1 {
+		t.Errorf("token requests = %d, want 1", n)
+	}
+}
+
+func TestNotFoundCached(t *testing.T) {
+	h := newHarness(t)
+	c := h.client(50, 1000)
+	ctx := context.Background()
+	for range 3 {
+		if _, err := c.GetJSON(ctx, Request{Namespace: "n", Path: "/gone", TTL: time.Hour, NotFoundTTL: time.Hour}); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("err = %v", err)
+		}
+	}
+	if n := h.hitCount("/gone"); n != 1 {
+		t.Errorf("404 fetched %d times, want 1 (negative cache)", n)
+	}
+	for range 2 {
+		_, _ = c.GetJSON(ctx, Request{Namespace: "n", Path: "/gone2", TTL: time.Hour})
+	}
+	if n := h.hitCount("/gone2"); n != 2 {
+		t.Errorf("without NotFoundTTL a 404 is not cached: %d", n)
+	}
+}

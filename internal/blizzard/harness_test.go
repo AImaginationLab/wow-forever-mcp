@@ -30,7 +30,8 @@ type harness struct {
 	hits      map[string]int
 	logs      *bytes.Buffer
 	sleeps    []time.Duration
-	tokenFail int // status to answer token requests with, 0 = OK
+	tokenFail int           // status to answer token requests with, 0 = OK
+	tokenGate chan struct{} // when set, token requests wait for it to close
 }
 
 func newHarness(t *testing.T) *harness {
@@ -73,6 +74,9 @@ func (h *harness) serveToken(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil || r.PostForm.Get("grant_type") != "client_credentials" {
 		w.WriteHeader(http.StatusBadRequest)
 		return
+	}
+	if h.tokenGate != nil {
+		<-h.tokenGate
 	}
 	if h.tokenFail != 0 {
 		w.WriteHeader(h.tokenFail)

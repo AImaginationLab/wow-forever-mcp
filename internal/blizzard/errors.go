@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -64,17 +65,22 @@ func (l *limited) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// parseRetryAfter reads a Retry-After header in seconds or HTTP-date form.
+// maxParsedRetryAfter bounds a parsed Retry-After so the arithmetic cannot
+// overflow; anything this long fails the request anyway.
+const maxParsedRetryAfter = time.Hour
+
+// parseRetryAfter reads a Retry-After header in seconds or any HTTP-date
+// form, clamped to [0, maxParsedRetryAfter].
 func parseRetryAfter(v string, now time.Time) time.Duration {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return 0
 	}
-	if s, err := strconv.Atoi(v); err == nil {
-		return time.Duration(max(s, 0)) * time.Second
+	if s, err := strconv.ParseInt(v, 10, 64); err == nil {
+		return time.Duration(min(max(s, 0), int64(maxParsedRetryAfter/time.Second))) * time.Second
 	}
-	if t, err := time.Parse(time.RFC1123, v); err == nil {
-		return max(t.Sub(now), 0)
+	if t, err := http.ParseTime(v); err == nil {
+		return min(max(t.Sub(now), 0), maxParsedRetryAfter)
 	}
 	return 0
 }
