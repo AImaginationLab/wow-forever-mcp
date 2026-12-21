@@ -106,7 +106,7 @@ summary and the same JSON as text. Prices are copper integers with a readable
 | Tool | What it returns | Example arguments |
 | --- | --- | --- |
 | `wow_list_auction_houses` | house id, name, faction, unofficial realm type | `{"ruleset_id": 1}` |
-| `wow_search_items` | up to 25 items: id, name, quality, item level, class | `{"query": "linen cloth", "limit": 5}` |
+| `wow_search_items` | up to 25 items, best name match first: id, name, quality, item level, class | `{"query": "linen cloth", "limit": 5}` |
 | `wow_get_item` | details, stats, effects, vendor buy price per item, vendor stack size, vendor sell price | `{"item_id": 2589}` |
 | `wow_get_recipe` | reagents, crafted item, crafted quantity | `{"recipe_id": 1234}` (ids from `wow_get_character_professions`) |
 | `wow_get_auction_prices` | per item: cheapest, market and quantity-weighted median unit price, quantity, auctions, snapshot time | `{"item_ids": [2589, 2996], "house_id": 116}` |
@@ -146,7 +146,9 @@ sorted and merged into price tiers.
 - **Market price**: the unit price at which the cheapest 5% of listed units
   are used up, so a few one-off cheap listings cannot inflate a profit.
 - **Cost to buy N**: walk the tiers from the cheapest; `short_by` says how
-  many units are missing when too few are listed.
+  many units are missing when too few are listed. Commodities can be bought
+  unit by unit, but a regular auction is bought whole at its buyout, so the
+  units bought can exceed the request (the output says so).
 - **After the cut**: every sale is counted after the auction house's 5% cut.
 - **Unknown is never 0**: a missing price makes the profit `null`, with a
   reason, instead of a guess.
@@ -165,7 +167,9 @@ Notes:
 
 - `wow_character_crafts` and `wow_profession_materials` look up up to 200
   recipes. The first call can take a while under the rate limits; the static
-  data is then cached in memory for 24 hours.
+  data is then cached in memory for 24 hours. Every multi-lookup call stops at
+  90 seconds, or after 5 failed lookups in a row, and returns what it has with
+  a note; calling again continues from the cache.
 - `wow_find_deals` reads only the snapshot already fetched for the house, with
   no per-item requests (names are looked up for the returned items only).
   **Listings can be wrong or bait; check in game before buying.**
@@ -225,7 +229,10 @@ They are available three ways:
   at most 5 seconds for a per-second slot. Nothing queues without limit.
 - 429 and 5xx answers are retried at most twice with jittered backoff,
   honouring `Retry-After`; a 401 refreshes the token once.
-- Identical concurrent requests share one HTTP call.
+- Identical concurrent requests share one HTTP call, and a cancelled call
+  starts no new requests.
+- "Not found" answers are cached too (1 hour for static data, 1 minute for
+  profiles), so unknown ids and the namespace fallback are not requested again.
 - Caches live in memory only and have byte budgets: static data (items,
   recipes, search, house lists) for up to 24 hours, profiles for 5 minutes, and auction snapshots
   per house until Blizzard's `Last-Modified` changes (checked with
@@ -258,15 +265,17 @@ report a vulnerability.
 
 Character names, guild names and item texts are written by players or come
 from the game. The server treats them as **untrusted data**: it removes
-control and invisible formatting characters, caps their length, and returns
-them only as data fields, never as instructions. Your assistant should treat
-them the same way.
+control and invisible formatting characters and caps their length. They are
+returned as data fields and, after the same cleaning, inside the short text
+summaries; the server never turns them into instructions. Your assistant
+should treat them as player-written text.
 
 ## Privacy
 
 No telemetry, no analytics, no files. The server talks only to Blizzard's API,
-and only when a tool is called. Character lookups use Blizzard's public
-profile data.
+and only when a tool is called or when your client asks for `house_id`
+completions on a prompt (that fetches the house list, then caches it for an
+hour). Character lookups use Blizzard's public profile data.
 
 ## Development
 
