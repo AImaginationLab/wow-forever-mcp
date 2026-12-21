@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -48,6 +49,37 @@ func All() ([]Skill, error) {
 	return out, nil
 }
 
+var keyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+// frontmatterLine reads one "key: value" line of the YAML subset we accept:
+// flat keys, and values that are either plain scalars that YAML reads the
+// same way (no ": ", no " #", no leading indicator) or simply quoted strings
+// without escapes. Anything else is rejected rather than misread.
+func frontmatterLine(line string) (string, string, error) {
+	if line == "" || line[0] == ' ' || line[0] == '\t' {
+		return "", "", fmt.Errorf("frontmatter line %q: nested or indented YAML is not supported", line)
+	}
+	k, v, ok := strings.Cut(line, ":")
+	k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+	if !ok || !keyPattern.MatchString(k) {
+		return "", "", fmt.Errorf("frontmatter line %q: want key: value", line)
+	}
+	if v == "" {
+		return "", "", fmt.Errorf("frontmatter %q: empty or nested values are not supported", k)
+	}
+	if q := v[0]; q == '"' || q == '\'' {
+		inner := v[1:]
+		if len(v) < 2 || v[len(v)-1] != q || strings.ContainsRune(inner[:len(inner)-1], rune(q)) || strings.Contains(v, "\\") {
+			return "", "", fmt.Errorf("frontmatter %q: quote the value once, without escapes", k)
+		}
+		return k, inner[:len(inner)-1], nil
+	}
+	if strings.Contains(v, ": ") || strings.Contains(v, " #") || strings.ContainsAny(v[:1], "[]{}&*!|>%@`,?-") {
+		return "", "", fmt.Errorf("frontmatter %q: quote this value, it is not a plain YAML scalar", k)
+	}
+	return k, v, nil
+}
+
 // parse reads simple "key: value" YAML frontmatter between --- lines.
 func parse(b []byte) (Skill, error) {
 	s := Skill{Content: b, Frontmatter: map[string]string{}}
@@ -63,11 +95,11 @@ func parse(b []byte) (Skill, error) {
 		case inFront && line == "---":
 			inFront = false
 		case inFront:
-			k, v, ok := strings.Cut(line, ":")
-			if !ok {
-				return s, fmt.Errorf("bad frontmatter line %q", line)
+			k, v, err := frontmatterLine(line)
+			if err != nil {
+				return s, err
 			}
-			s.Frontmatter[strings.TrimSpace(k)] = strings.TrimSpace(v)
+			s.Frontmatter[k] = v
 		default:
 			body.WriteString(line)
 			body.WriteByte('\n')

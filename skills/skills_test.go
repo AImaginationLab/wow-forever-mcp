@@ -31,3 +31,22 @@ func TestParseRejects(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRejectsInvalidYAML(t *testing.T) {
+	bad := []string{
+		"---\nname: x\ndescription: Plan things: a trap\n---\n# B\n", // unquoted ": " is a YAML error
+		"---\nname: x\ndescription: ok\n  nested: y\n---\n# B\n",     // indented line
+		"---\nname: x\ndescription: ok\nmeta:\n---\n# B\n",           // nested mapping
+		"---\nname: x\ndescription: \"unterminated\n---\n# B\n",      // bad quoting
+		"---\nname: x\ndescription: 'has \\'escapes\\''\n---\n# B\n", // escapes not supported
+	}
+	for _, b := range bad {
+		if _, err := parse([]byte(b)); err == nil {
+			t.Errorf("accepted %q", b)
+		}
+	}
+	good, err := parse([]byte("---\nname: x\ndescription: \"Plan things: quoted is fine\"\n---\n# B\n"))
+	if err != nil || good.Description != "Plan things: quoted is fine" {
+		t.Errorf("quoted value: %+v, %v", good.Description, err)
+	}
+}

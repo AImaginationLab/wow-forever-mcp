@@ -88,7 +88,7 @@ func (h *handlers) registerTrader(s *mcp.Server) {
 		func(sc *jsonschema.Schema) {
 			houseRuleset(sc)
 			numRange(sc, "max_ratio", 0.1, 0.95, 0.7)
-			intRange(sc, "min_profit_copper", 0, 1e13, 10000)
+			intRange(sc, "min_profit_copper", 0, float64(wow.MaxProfitCopper), 10000)
 			intRange(sc, "limit", 1, 25, 15)
 		}, h.findDeals)
 
@@ -96,7 +96,7 @@ func (h *handlers) registerTrader(s *mcp.Server) {
 		"Everyday goods that NPC vendors sell (dyes, vials, threads, flux, spices...) priced against the auction house: vendor price per unit, market price, profit per unit after the 5% cut, listed quantity and vendor type. The first call looks up about 60 items (cached 24 hours).",
 		func(sc *jsonschema.Schema) {
 			houseRuleset(sc)
-			intRange(sc, "min_profit_copper", 0, 1e13, 1)
+			intRange(sc, "min_profit_copper", 0, float64(wow.MaxProfitCopper), 1)
 			intRange(sc, "limit", 1, 60, 25)
 		}, h.vendorFlips)
 

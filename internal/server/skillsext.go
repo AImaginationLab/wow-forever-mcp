@@ -89,6 +89,9 @@ func registerSkills(s *mcp.Server, all []skills.Skill) {
 		return &skillsListResult{ResultType: "complete", Skills: entries, TTLMs: skillTTLMs, CacheScope: "public"}, nil
 	}))
 	must(mcp.AddReceivingCustomMethod(s, "skills/get", func(_ context.Context, _ *mcp.ServerSession, p *skillsGetParams) (*skillsGetResult, error) {
+		if p == nil || p.URI == "" {
+			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "skills/get needs params.uri, a skill URI from skills/list"}
+		}
 		e, ok := byURI[p.URI]
 		if !ok {
 			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: fmt.Sprintf("unknown skill %q; call skills/list", wow.Clean(p.URI, 200))}

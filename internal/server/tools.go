@@ -44,7 +44,7 @@ func (h *handlers) registerPhase1(s *mcp.Server) {
 		func(sc *jsonschema.Schema) { rulesetProp(sc) }, h.listHouses)
 
 	addTool(s, h.log, "wow_search_items", "Search items",
-		"Find WoW Forever items by English name (lowest id first). Returns id, name, quality, item level and class for at most 25 items.",
+		"Find WoW Forever items by English name, best match first (exact name, then names starting with the query, then names containing every word). Returns id, name, quality, item level and class for at most 25 items.",
 		func(sc *jsonschema.Schema) {
 			strLen(sc, "query", 2, wow.MaxQueryRunes)
 			intRange(sc, "limit", 1, wow.MaxSearch, wow.DefaultSearch)

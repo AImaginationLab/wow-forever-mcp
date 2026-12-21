@@ -27,7 +27,14 @@ func ValidateID(name string, v int64) error {
 	return nil
 }
 
-var characterPattern = regexp.MustCompile(`^\p{L}{2,24}-\p{L}{2,24}$`)
+// CharacterPattern is the character slug: two parts of 2-24 letters
+// (accented letters included) joined by a hyphen.
+const CharacterPattern = `^\p{L}{2,24}-\p{L}{2,24}$`
+
+// MaxProfitCopper caps min_profit_copper (1 billion gold).
+const MaxProfitCopper int64 = 10_000_000_000_000
+
+var characterPattern = regexp.MustCompile(CharacterPattern)
 
 // NormalizeCharacter trims and lowercases a character slug and checks it is
 // exactly two parts of 2-24 letters (accented letters allowed) joined by "-".

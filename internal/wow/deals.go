@@ -44,7 +44,7 @@ func (s *Service) FindDeals(ctx context.Context, rulesetID, houseID int64, maxRa
 	if maxRatio < 0.1 || maxRatio > 0.95 || math.IsNaN(maxRatio) {
 		return nil, fmt.Errorf("max_ratio must be between 0.1 and 0.95 (got %g)", maxRatio)
 	}
-	if err := validateRange("min_profit_copper", minProfit, 0, math.MaxInt32*int64(10000)); err != nil {
+	if err := validateRange("min_profit_copper", minProfit, 0, MaxProfitCopper); err != nil {
 		return nil, err
 	}
 	if err := validateRange("limit", int64(limit), 1, 25); err != nil {
@@ -155,7 +155,7 @@ type VendorFlips struct {
 // VendorFlips compares the curated vendor goods' vendor prices (item API,
 // cached 24 h) with their market price after the cut.
 func (s *Service) VendorFlips(ctx context.Context, rulesetID, houseID, minProfit int64, limit int) (*VendorFlips, error) {
-	if err := validateRange("min_profit_copper", minProfit, 0, math.MaxInt32*int64(10000)); err != nil {
+	if err := validateRange("min_profit_copper", minProfit, 0, MaxProfitCopper); err != nil {
 		return nil, err
 	}
 	if err := validateRange("limit", int64(limit), 1, 60); err != nil {
