@@ -1,0 +1,233 @@
+{
+ "decks": [
+  {
+   "id": 19228,
+   "name": "Beasts Deck",
+   "trinket": "Darkmoon Card: Blue Dragon",
+   "cards": [
+    {
+     "id": 19227,
+     "name": "Ace of Beasts"
+    },
+    {
+     "id": 19230,
+     "name": "Two of Beasts"
+    },
+    {
+     "id": 19231,
+     "name": "Three of Beasts"
+    },
+    {
+     "id": 19232,
+     "name": "Four of Beasts"
+    },
+    {
+     "id": 19233,
+     "name": "Five of Beasts"
+    },
+    {
+     "id": 19234,
+     "name": "Six of Beasts"
+    },
+    {
+     "id": 19235,
+     "name": "Seven of Beasts"
+    },
+    {
+     "id": 19236,
+     "name": "Eight of Beasts"
+    }
+   ]
+  },
+  {
+   "id": 19257,
+   "name": "Warlords Deck",
+   "trinket": "Darkmoon Card: Heroism",
+   "cards": [
+    {
+     "id": 19258,
+     "name": "Ace of Warlords"
+    },
+    {
+     "id": 19259,
+     "name": "Two of Warlords"
+    },
+    {
+     "id": 19260,
+     "name": "Three of Warlords"
+    },
+    {
+     "id": 19261,
+     "name": "Four of Warlords"
+    },
+    {
+     "id": 19262,
+     "name": "Five of Warlords"
+    },
+    {
+     "id": 19263,
+     "name": "Six of Warlords"
+    },
+    {
+     "id": 19264,
+     "name": "Seven of Warlords"
+    },
+    {
+     "id": 19265,
+     "name": "Eight of Warlords"
+    }
+   ]
+  },
+  {
+   "id": 19267,
+   "name": "Elementals Deck",
+   "trinket": "Darkmoon Card: Maelstrom",
+   "cards": [
+    {
+     "id": 19268,
+     "name": "Ace of Elementals"
+    },
+    {
+     "id": 19269,
+     "name": "Two of Elementals"
+    },
+    {
+     "id": 19270,
+     "name": "Three of Elementals"
+    },
+    {
+     "id": 19271,
+     "name": "Four of Elementals"
+    },
+    {
+     "id": 19272,
+     "name": "Five of Elementals"
+    },
+    {
+     "id": 19273,
+     "name": "Six of Elementals"
+    },
+    {
+     "id": 19274,
+     "name": "Seven of Elementals"
+    },
+    {
+     "id": 19275,
+     "name": "Eight of Elementals"
+    }
+   ]
+  },
+  {
+   "id": 19277,
+   "name": "Portals Deck",
+   "trinket": "Darkmoon Card: Twisting Nether",
+   "cards": [
+    {
+     "id": 19276,
+     "name": "Ace of Portals"
+    },
+    {
+     "id": 19278,
+     "name": "Two of Portals"
+    },
+    {
+     "id": 19279,
+     "name": "Three of Portals"
+    },
+    {
+     "id": 19280,
+     "name": "Four of Portals"
+    },
+    {
+     "id": 19281,
+     "name": "Five of Portals"
+    },
+    {
+     "id": 19282,
+     "name": "Six of Portals"
+    },
+    {
+     "id": 19283,
+     "name": "Seven of Portals"
+    },
+    {
+     "id": 19284,
+     "name": "Eight of Portals"
+    }
+   ]
+  }
+ ],
+ "turnins": [
+  {
+   "id": 11407,
+   "name": "Torn Bear Pelt",
+   "qty": 5,
+   "tickets": 4,
+   "rep": "only while Darkmoon Faire reputation is at most 1100"
+  },
+  {
+   "id": 5117,
+   "name": "Vibrant Plume",
+   "qty": 5,
+   "tickets": 12
+  },
+  {
+   "id": 5134,
+   "name": "Small Furry Paw",
+   "qty": 5,
+   "tickets": 1,
+   "rep": "only while Darkmoon Faire reputation is at most 400"
+  },
+  {
+   "id": 4582,
+   "name": "Soft Bushy Tail",
+   "qty": 5,
+   "tickets": 8
+  },
+  {
+   "id": 3835,
+   "name": "Green Iron Bracers",
+   "qty": 3,
+   "tickets": 8
+  },
+  {
+   "id": 19933,
+   "name": "Glowing Scorpid Blood",
+   "qty": 10,
+   "tickets": 20,
+   "rep": "needs high Darkmoon Faire reputation"
+  },
+  {
+   "id": 11404,
+   "name": "Evil Bat Eye",
+   "qty": 10,
+   "tickets": 20
+  },
+  {
+   "id": 12644,
+   "name": "Dense Grinding Stone",
+   "qty": 8,
+   "tickets": 20
+  },
+  {
+   "id": 15994,
+   "name": "Thorium Widget",
+   "qty": 6,
+   "tickets": 20,
+   "rep": "needs Darkmoon Faire reputation of at least 5001"
+  },
+  {
+   "id": 15564,
+   "name": "Rugged Armor Kit",
+   "qty": 8,
+   "tickets": 20
+  },
+  {
+   "id": 4363,
+   "name": "Copper Modulator",
+   "qty": 5,
+   "tickets": 1,
+   "rep": "only while Darkmoon Faire reputation is at most 400"
+  }
+ ]
+}
