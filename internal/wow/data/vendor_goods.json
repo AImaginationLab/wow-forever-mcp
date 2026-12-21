@@ -1,0 +1,287 @@
+[
+ {
+  "id": 2604,
+  "name": "Red Dye",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 2605,
+  "name": "Green Dye",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 2325,
+  "name": "Black Dye",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 4340,
+  "name": "Gray Dye",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 4341,
+  "name": "Yellow Dye",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 4342,
+  "name": "Purple Dye",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 6260,
+  "name": "Blue Dye",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 6261,
+  "name": "Orange Dye",
+  "vendor_type": "Tailoring Supplies / Leatherworking Supplies"
+ },
+ {
+  "id": 10290,
+  "name": "Pink Dye",
+  "vendor_type": "Tailoring Supplies / Leatherworking Supplies"
+ },
+ {
+  "id": 2324,
+  "name": "Bleach",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 4289,
+  "name": "Salt",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 2320,
+  "name": "Coarse Thread",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 2321,
+  "name": "Fine Thread",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 4291,
+  "name": "Silken Thread",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 8343,
+  "name": "Heavy Silken Thread",
+  "vendor_type": "Trade Supplies / Tailoring Supplies"
+ },
+ {
+  "id": 14341,
+  "name": "Rune Thread",
+  "vendor_type": "Tailoring Supplies / Leatherworking Supplies"
+ },
+ {
+  "id": 3371,
+  "name": "Empty Vial",
+  "vendor_type": "Trade Supplies / Alchemy Supplies"
+ },
+ {
+  "id": 3372,
+  "name": "Leaded Vial",
+  "vendor_type": "Trade Supplies / Alchemy Supplies"
+ },
+ {
+  "id": 8925,
+  "name": "Crystal Vial",
+  "vendor_type": "Trade Supplies / Alchemy Supplies"
+ },
+ {
+  "id": 18256,
+  "name": "Imbued Vial",
+  "vendor_type": "Alchemy Supplies / Herbalism Supplier"
+ },
+ {
+  "id": 2880,
+  "name": "Weak Flux",
+  "vendor_type": "Trade Supplies / Engineering Supplies"
+ },
+ {
+  "id": 3466,
+  "name": "Strong Flux",
+  "vendor_type": "Trade Supplies / Engineering Supplies"
+ },
+ {
+  "id": 18567,
+  "name": "Elemental Flux",
+  "vendor_type": "Blacksmithing Supplies"
+ },
+ {
+  "id": 2678,
+  "name": "Mild Spices",
+  "vendor_type": "Trade Supplies / Cooking Supplier"
+ },
+ {
+  "id": 2692,
+  "name": "Hot Spices",
+  "vendor_type": "Trade Supplies / Cooking Supplier"
+ },
+ {
+  "id": 3713,
+  "name": "Soothing Spices",
+  "vendor_type": "Trade Supplies / Cooking Supplier"
+ },
+ {
+  "id": 159,
+  "name": "Refreshing Spring Water",
+  "vendor_type": "Cooking Supplier / General Goods"
+ },
+ {
+  "id": 1179,
+  "name": "Ice Cold Milk",
+  "vendor_type": "General Goods / Mushroom Vendor"
+ },
+ {
+  "id": 1205,
+  "name": "Melon Juice",
+  "vendor_type": "General Goods / Mushroom Vendor"
+ },
+ {
+  "id": 1645,
+  "name": "Moonberry Juice",
+  "vendor_type": "General Goods / Mushroom Vendor"
+ },
+ {
+  "id": 1708,
+  "name": "Sweet Nectar",
+  "vendor_type": "General Goods / Mushroom Vendor"
+ },
+ {
+  "id": 8766,
+  "name": "Morning Glory Dew",
+  "vendor_type": "General Goods / Mushroom Vendor"
+ },
+ {
+  "id": 3857,
+  "name": "Coal",
+  "vendor_type": "Trade Supplies / Blacksmithing Supplies"
+ },
+ {
+  "id": 6217,
+  "name": "Copper Rod",
+  "vendor_type": "Trade Supplies / Enchanting Supplies"
+ },
+ {
+  "id": 4470,
+  "name": "Simple Wood",
+  "vendor_type": "Enchanting Supplies / General Goods"
+ },
+ {
+  "id": 5140,
+  "name": "Flash Powder",
+  "vendor_type": "Poison Vendor"
+ },
+ {
+  "id": 2928,
+  "name": "Dust of Decay",
+  "vendor_type": "Trade Supplies / Poison Vendor"
+ },
+ {
+  "id": 8924,
+  "name": "Dust of Deterioration",
+  "vendor_type": "Poison Vendor"
+ },
+ {
+  "id": 17020,
+  "name": "Arcane Powder",
+  "vendor_type": "Reagent Vendor"
+ },
+ {
+  "id": 17030,
+  "name": "Ankh",
+  "vendor_type": "Reagent Vendor"
+ },
+ {
+  "id": 17031,
+  "name": "Rune of Teleportation",
+  "vendor_type": "Reagent Vendor"
+ },
+ {
+  "id": 17032,
+  "name": "Rune of Portals",
+  "vendor_type": "Reagent Vendor"
+ },
+ {
+  "id": 10648,
+  "name": "Blank Parchment",
+  "vendor_type": "Engineering Supplies / Book Dealer"
+ },
+ {
+  "id": 6256,
+  "name": "Fishing Pole",
+  "vendor_type": "Trade Supplies / Fishing Supplies"
+ },
+ {
+  "id": 6529,
+  "name": "Shiny Bauble",
+  "vendor_type": "Trade Supplies / Fishing Supplies"
+ },
+ {
+  "id": 6530,
+  "name": "Nightcrawlers",
+  "vendor_type": "Trade Supplies / Fishing Supplies"
+ },
+ {
+  "id": 6532,
+  "name": "Bright Baubles",
+  "vendor_type": "Trade Supplies / Fishing Supplies"
+ },
+ {
+  "id": 2512,
+  "name": "Rough Arrow",
+  "vendor_type": "General Goods / Bowyer"
+ },
+ {
+  "id": 2515,
+  "name": "Sharp Arrow",
+  "vendor_type": "General Goods / Bowyer"
+ },
+ {
+  "id": 3030,
+  "name": "Razor Arrow",
+  "vendor_type": "General Goods / Bowyer"
+ },
+ {
+  "id": 11285,
+  "name": "Jagged Arrow",
+  "vendor_type": "General Goods / Bowyer"
+ },
+ {
+  "id": 2516,
+  "name": "Light Shot",
+  "vendor_type": "General Goods / Gunsmith"
+ },
+ {
+  "id": 2519,
+  "name": "Heavy Shot",
+  "vendor_type": "General Goods / Gunsmith"
+ },
+ {
+  "id": 3033,
+  "name": "Solid Shot",
+  "vendor_type": "General Goods / Gunsmith"
+ },
+ {
+  "id": 4399,
+  "name": "Wooden Stock",
+  "vendor_type": "Engineering Supplies"
+ },
+ {
+  "id": 4400,
+  "name": "Heavy Stock",
+  "vendor_type": "Engineering Supplies"
+ },
+ {
+  "id": 10647,
+  "name": "Engineer's Ink",
+  "vendor_type": "Engineering Supplies"
+ }
+]

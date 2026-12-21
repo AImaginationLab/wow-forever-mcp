@@ -56,7 +56,7 @@ func TestProfessions(t *testing.T) {
 	}
 	tail := p.Professions[0]
 	if tail.Name != "Tailoring" || tail.Kind != "primary" || tail.SkillPoints != 300 || tail.MaxSkillPoints != 300 ||
-		len(tail.Recipes) != 2 || tail.Recipes[0].ID != 501 || tail.Recipes[0].Name != "Testcloth Tunic" {
+		len(tail.Recipes) != 3 || tail.Recipes[0].ID != 501 || tail.Recipes[0].Name != "Testcloth Tunic" {
 		t.Errorf("tailoring: %+v", tail)
 	}
 	cook := p.Professions[1]

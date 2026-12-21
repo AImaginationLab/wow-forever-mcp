@@ -3,6 +3,8 @@
 package blizzardtest
 
 import (
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -31,7 +33,9 @@ type Server struct {
 // New starts a fake that stops when the test ends.
 func New(t testing.TB) *Server {
 	s := &Server{hits: map[string]int{}, overrides: map[string]http.HandlerFunc{}}
-	s.srv = httptest.NewTLSServer(http.HandlerFunc(s.serve))
+	s.srv = httptest.NewUnstartedServer(http.HandlerFunc(s.serve))
+	s.srv.Config.ErrorLog = log.New(io.Discard, "", 0) // TLS noise at shutdown
+	s.srv.StartTLS()
 	t.Cleanup(s.srv.Close)
 	return s
 }

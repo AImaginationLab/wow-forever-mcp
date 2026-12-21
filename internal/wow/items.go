@@ -31,6 +31,8 @@ type Item struct {
 	VendorSellPrice       Money    `json:"vendor_sell_price" jsonschema:"what a vendor pays for one item"`
 	MaxCount              int      `json:"max_count,omitempty" jsonschema:"unique limit, 0 if none"`
 	Namespace             string   `json:"namespace" jsonschema:"the static namespace that had the item"`
+
+	vendorStackPrice int64 // purchase_price: copper for VendorStackSize items; 0 = unknown
 }
 
 // Weapon holds weapon numbers.
@@ -109,6 +111,7 @@ func (s *Service) Item(ctx context.Context, id int64) (*Item, error) {
 		VendorSellPrice:       NewMoney(r.SellPrice),
 		MaxCount:              r.MaxCount,
 		Namespace:             ns,
+		vendorStackPrice:      r.PurchasePrice,
 	}
 	if it.Description = r.Description.Text(); it.Description == "" {
 		it.Description = r.Preview.Description.Text()

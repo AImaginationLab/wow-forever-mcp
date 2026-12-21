@@ -16,9 +16,20 @@ const (
 	ItemFallback = 1004 // only in static-classic1x
 	ItemDust     = 1005
 	ItemUnknown  = 9999 // equipped but missing everywhere
+	ItemOre      = 1006 // a "deal": a few cheap units under a pricier market
+	ItemThread   = 1007 // sold by vendors for 100c, listed at 500c
+	ItemUnlisted = 4242 // exists nowhere on the auction house
 	RecipeTunic  = 501
 	RecipeOld    = 502 // only in static (last fallback)
+	RecipeBrew   = 503 // needs an unlisted reagent
 	House        = 116
+)
+
+// Synthetic Darkmoon Faire ids (see the wow package tests).
+const (
+	DeckBuild    = 2001 // worth building from cards
+	DeckBuy      = 2003 // cheaper to buy than to build
+	TurnInListed = 2021
 )
 
 var static = map[string]string{
@@ -42,6 +53,14 @@ var static = map[string]string{
 	"/data/wow/item/1005": `{"id":1005,"name":"Reagent Dust","quality":{"type":"UNCOMMON","name":"Uncommon"},"level":10,
 		"item_class":{"id":7,"name":"Trade Goods"},"item_subclass":{"id":12,"name":"Enchanting"},"purchase_price":0,
 		"purchase_quantity":1,"sell_price":3}`,
+	"/data/wow/item/1006": `{"id":1006,"name":"Bargain Ore","quality":{"type":"COMMON","name":"Common"},"level":30,
+		"item_class":{"id":7,"name":"Trade Goods"},"item_subclass":{"id":7,"name":"Metal & Stone"},"purchase_price":0,
+		"purchase_quantity":1,"sell_price":100}`,
+	"/data/wow/item/1007": `{"id":1007,"name":"Test Thread","quality":{"type":"COMMON","name":"Common"},"level":5,
+		"item_class":{"id":7,"name":"Trade Goods"},"item_subclass":{"id":5,"name":"Cloth"},"purchase_price":100,
+		"purchase_quantity":1,"sell_price":25}`,
+	"/data/wow/recipe/503": `{"id":503,"name":"Mystery Brew","crafted_item":{"id":1006,"name":"Bargain Ore"},
+		"reagents":[{"reagent":{"id":4242,"name":"Unobtainium"},"quantity":2},{"reagent":{"id":1001,"name":"Testcloth Bolt"},"quantity":1}]}`,
 	"/data/wow/recipe/501": `{"id":501,"name":"Testcloth Tunic","crafted_item":{"id":1003,"name":"Placeholder Helm"},
 		"crafted_quantity":{"value":1},"reagents":[{"reagent":{"id":1001,"name":"Testcloth Bolt"},"quantity":3},
 		{"reagent":{"id":1005,"name":"Reagent Dust"},"quantity":1}]}`,
@@ -73,13 +92,24 @@ var dynamic = map[string]string{
 		{"id":2,"item":{"id":1001},"quantity":5,"unit_price":120,"time_left":"LONG"},
 		{"id":3,"item":{"id":1001},"quantity":2,"unit_price":100,"time_left":"LONG"},
 		{"id":4,"item":{"id":1001},"quantity":1,"unit_price":500,"time_left":"VERY_LONG"},
-		{"id":5,"item":{"id":1005},"quantity":20,"unit_price":7,"time_left":"LONG"}]}`,
+		{"id":5,"item":{"id":1005},"quantity":20,"unit_price":7,"time_left":"LONG"},
+		{"id":6,"item":{"id":1005},"quantity":1,"unit_price":2,"time_left":"LONG"},
+		{"id":7,"item":{"id":1006},"quantity":3,"unit_price":10000,"time_left":"LONG"},
+		{"id":8,"item":{"id":1006},"quantity":97,"unit_price":50000,"time_left":"LONG"},
+		{"id":9,"item":{"id":1007},"quantity":10,"unit_price":500,"time_left":"LONG"},
+		{"id":11,"item":{"id":2011},"quantity":2,"unit_price":50000},{"id":12,"item":{"id":2012},"quantity":2,"unit_price":50000},
+		{"id":13,"item":{"id":2013},"quantity":2,"unit_price":50000},{"id":14,"item":{"id":2014},"quantity":2,"unit_price":50000},
+		{"id":15,"item":{"id":2015},"quantity":2,"unit_price":50000},{"id":16,"item":{"id":2016},"quantity":2,"unit_price":50000},
+		{"id":17,"item":{"id":2017},"quantity":2,"unit_price":50000},{"id":18,"item":{"id":2018},"quantity":2,"unit_price":50000},
+		{"id":21,"item":{"id":2021},"quantity":10,"unit_price":1000}]}`,
 	// Regular: sword 2 auctions, one bid-only (ignored); helm one stack of 2.
 	"/data/wow/ruleset/1/auctions/116": `{"auctions":[
 		{"id":10,"item":{"id":1002,"context":1},"buyout":1500000,"quantity":1,"time_left":"LONG"},
 		{"id":11,"item":{"id":1002},"buyout":1234567,"quantity":1,"time_left":"SHORT"},
 		{"id":12,"item":{"id":1002},"bid":5000,"quantity":1,"time_left":"SHORT"},
-		{"id":13,"item":{"id":1003},"buyout":20001,"quantity":2,"time_left":"LONG"}],"connected_realm":{"href":"x"}}`,
+		{"id":13,"item":{"id":1003},"buyout":20001,"quantity":2,"time_left":"LONG"},
+		{"id":14,"item":{"id":2001},"buyout":900000,"quantity":1},
+		{"id":15,"item":{"id":2003},"buyout":300000,"quantity":1}],"connected_realm":{"href":"x"}}`,
 }
 
 var profile = map[string]string{
@@ -90,7 +120,7 @@ var profile = map[string]string{
 		"ruleset":{"id":1,"name":"PvP"},"achievement_points":150,"last_login_timestamp":1766224800000}`,
 	"/profile/wow/character/testy-mctestface/professions": `{"primaries":[{"profession":{"id":197,"name":"Tailoring"},
 		"tiers":[{"tier":{"id":1,"name":"Tailoring"},"skill_points":300,"max_skill_points":300,
-		"known_recipes":[{"id":501,"name":"Testcloth Tunic"},{"id":502,"name":"Old Recipe"}]}]}],
+		"known_recipes":[{"id":501,"name":"Testcloth Tunic"},{"id":502,"name":"Old Recipe"},{"id":503,"name":"Mystery Brew"}]}]}],
 		"secondaries":[{"profession":{"id":185,"name":"Cooking"},"tiers":[{"tier":{"id":2,"name":"Cooking"},
 		"skill_points":75,"max_skill_points":150,"known_recipes":[]}]}]}`,
 	"/profile/wow/character/testy-mctestface/equipment": `{"equipped_items":[

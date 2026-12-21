@@ -41,6 +41,8 @@ type Service struct {
 	snapFlight  flight.Group[*snapshot]
 	now         func() time.Time
 	maxAuctions int
+	vendorGoods []VendorGood
+	faire       FaireData
 }
 
 // New returns a service for region "us" or "eu".
@@ -53,6 +55,8 @@ func New(c *blizzard.Client, region string, logger *slog.Logger) *Service {
 		snapshots:   blizzard.NewCache(snapshotBytes),
 		now:         time.Now,
 		maxAuctions: maxAuctions,
+		vendorGoods: mustLoad(loadVendorGoods()),
+		faire:       mustLoad(loadFaire()),
 	}
 }
 
