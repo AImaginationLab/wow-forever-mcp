@@ -23,6 +23,13 @@ describe("sortableTable", () => {
     expect(t.textContent).toBe("Nothing here");
   });
 
+  it("puts the table in a box that scrolls sideways on a narrow host", () => {
+    const t = sortableTable(cols, rows, { empty: "" });
+    expect(t.classList.contains("table-scroll")).toBe(true);
+    expect(t.children).toHaveLength(1);
+    expect(t.firstElementChild?.tagName).toBe("TABLE");
+  });
+
   it("sorts numbers largest first and text A to Z on the first click, nulls last both ways", () => {
     const t = sortableTable(cols, rows, { empty: "" });
     sortButton(t, 1).click();

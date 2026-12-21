@@ -130,6 +130,13 @@ describe("renderCharacter: tabs", () => {
     expect(panel(n).textContent).not.toContain("Loading");
   });
 
+  it("puts the tables in boxes that scroll sideways", async () => {
+    const n = mount(profile);
+    tab(n, "Gear").click();
+    await vi.waitFor(() => expect(panel(n).querySelector("table")).not.toBeNull());
+    expect(panel(n).querySelector("table")?.parentElement?.classList.contains("table-scroll")).toBe(true);
+  });
+
   it("draws the skill bar as a block element with the width of the skill", async () => {
     const n = mount(profile);
     tab(n, "Professions").click();

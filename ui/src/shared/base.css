@@ -1,5 +1,6 @@
 /* Host CSS variables win; the fallbacks follow the theme. Quality colours
-   are darker on a light background so they stay readable. */
+   are darker on a light background and lighter on a dark one so they stay
+   readable (at least 4.5:1). */
 :root {
   --fallback-text: #1f1f1f;
   --fallback-text-2: #5f6368;
@@ -10,6 +11,8 @@
   --fallback-bar: #3b6fd4;
   --q-poor: #6b6b6b;
   --q-uncommon: #178000;
+  --q-rare: #0070dd;
+  --q-epic: #a335ee;
   --q-legendary: #ad5700;
 }
 @media (prefers-color-scheme: dark) {
@@ -22,6 +25,8 @@
     --fallback-bar: #8ab4f8;
     --q-poor: #9d9d9d;
     --q-uncommon: #1eff00;
+  --q-rare: #4a9eff;
+  --q-epic: #bf7ff7;
     --q-legendary: #ff8000;
   }
 }
@@ -34,6 +39,8 @@
   --fallback-bar: #8ab4f8;
   --q-poor: #9d9d9d;
   --q-uncommon: #1eff00;
+  --q-rare: #4a9eff;
+  --q-epic: #bf7ff7;
   --q-legendary: #ff8000;
 }
 :root[data-theme="light"] {
@@ -45,6 +52,8 @@
   --fallback-bar: #3b6fd4;
   --q-poor: #6b6b6b;
   --q-uncommon: #178000;
+  --q-rare: #0070dd;
+  --q-epic: #a335ee;
   --q-legendary: #ad5700;
 }
 
@@ -113,6 +122,13 @@ p {
 table {
   width: 100%;
   border-collapse: collapse;
+}
+/* A narrow host scrolls the table sideways instead of cutting it short. */
+.table-scroll {
+  overflow-x: auto;
+}
+.table-scroll > table:has(th:nth-child(5)) {
+  min-width: 32rem;
 }
 th,
 td {
@@ -231,10 +247,10 @@ tr.drawer > td {
   color: var(--q-uncommon);
 }
 .q-rare {
-  color: #0070dd;
+  color: var(--q-rare);
 }
 .q-epic {
-  color: #a335ee;
+  color: var(--q-epic);
 }
 .q-legendary {
   color: var(--q-legendary);

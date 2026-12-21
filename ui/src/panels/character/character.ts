@@ -2,6 +2,7 @@ import { callOnce, guarded, whenDone } from "../../shared/calls";
 import { NONE } from "../../shared/columns";
 import { capitalize, isRecord, num, records, str, strings, type Row } from "../../shared/data";
 import { el } from "../../shared/dom";
+import { scrollBox } from "../../shared/table";
 import { notesFooter } from "../../shared/notes";
 import type { PanelContext } from "../../shared/panel";
 import { qualityClass } from "../../shared/quality";
@@ -35,11 +36,13 @@ type Head = { label: string; kind?: "wide" | "num" };
 
 function table(heads: Head[], rows: (Node | string)[][]): HTMLElement {
   const cls = (i: number): string => heads[i]?.kind ?? "";
-  return el(
-    "table",
-    {},
-    el("thead", {}, el("tr", {}, ...heads.map((h, i) => el("th", { class: cls(i) }, h.label)))),
-    el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((c, i) => el("td", { class: cls(i) }, c))))),
+  return scrollBox(
+    el(
+      "table",
+      {},
+      el("thead", {}, el("tr", {}, ...heads.map((h, i) => el("th", { class: cls(i) }, h.label)))),
+      el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((c, i) => el("td", { class: cls(i) }, c))))),
+    ),
   );
 }
 

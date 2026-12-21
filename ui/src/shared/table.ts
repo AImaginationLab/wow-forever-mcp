@@ -26,6 +26,9 @@ function compare(a: number | string, b: number | string): number {
 
 const cellClass = <T>(c: Column<T>): string => (c.align === "right" ? "num" : c.wide ? "wide" : "");
 
+// A box that scrolls sideways when a narrow host cuts the table short.
+export const scrollBox = (table: HTMLElement): HTMLElement => el("div", { class: "table-scroll" }, table);
+
 export function sortableTable<T>(columns: Column<T>[], rows: T[], opts: TableOptions<T>): HTMLElement {
   if (rows.length === 0) return el("p", { class: "empty" }, opts.empty);
 
@@ -96,5 +99,5 @@ export function sortableTable<T>(columns: Column<T>[], rows: T[], opts: TableOpt
     headRow.append(th);
   }
   render();
-  return table;
+  return scrollBox(table);
 }
