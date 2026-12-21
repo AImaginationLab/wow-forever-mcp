@@ -16,6 +16,15 @@ function rejectionText(err: unknown): string {
 
 const isFaire = (e: Row): boolean => str(e.id) === "darkmoon-faire";
 
+// The Faire that starts first: wow_darkmoon_faire plans only the current or next one.
+function nextFaire(events: Row[]): Row | null {
+  let next: Row | null = null;
+  for (const e of events) {
+    if (isFaire(e) && (next === null || str(e.start) < str(next.start))) next = e;
+  }
+  return next;
+}
+
 // "13 days left" while open, "in 14 days" before it starts.
 function whenText(e: Row): string {
   if (str(e.status) === "open") {
@@ -99,6 +108,9 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
     return el("div", { class: "event-actions" }, button, problem, view);
   };
 
+  const events = records(data.events);
+  const planned = nextFaire(events);
+
   const eventRow = (e: Row): HTMLElement => {
     const when = whenText(e);
     return el(
@@ -112,11 +124,10 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
         when ? el("span", { class: "event-when" }, when) : null,
       ),
       el("p", { class: "small event-meta" }, metaText(e)),
-      isFaire(e) ? faireActions() : null,
+      e === planned ? faireActions() : null,
     );
   };
 
-  const events = records(data.events);
   const open = events.filter((e) => str(e.status) === "open");
   const coming = events.filter((e) => str(e.status) !== "open");
   const section = (title: string, list: Row[]): HTMLElement | null =>

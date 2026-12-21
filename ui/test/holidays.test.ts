@@ -94,17 +94,34 @@ describe("renderHolidays", () => {
 });
 
 describe("renderHolidays: Faire plan", () => {
-  it("has a button on every Faire row and none on other rows", () => {
+  it("has one button, on the first Faire row only", () => {
     const n = mount(holidays);
-    expect(planButtons(n)).toHaveLength(3);
+    const faires = events(section(n, "Coming up")).filter((e) => e.textContent?.includes("Darkmoon Faire"));
+    expect(faires).toHaveLength(3);
+    expect(planButtons(n)).toHaveLength(1);
+    expect(faires[0]?.querySelector("button")).not.toBeNull();
+    expect(faires[1]?.querySelector("button")).toBeNull();
+    expect(faires[2]?.querySelector("button")).toBeNull();
     expect(events(section(n, "Coming up"))[1]?.querySelector("button")).toBeNull();
+  });
+
+  it("picks the earliest Faire by start date, whatever the order", () => {
+    const data = structuredClone(holidays);
+    data.events.reverse();
+    const n = mount(data);
+    const row = planButtons(n)[0]!.closest(".event")!;
+    expect(planButtons(n)).toHaveLength(1);
+    expect(row.textContent).toContain("Jan 4 – Jan 10");
   });
 
   it("shows the ask-Claude text and no button without a house_id", () => {
     const { house_id: _house, ...noHouse } = holidays;
     const n = mount(noHouse);
     expect(planButtons(n)).toHaveLength(0);
-    expect(n.textContent).toContain("Ask Claude to choose your auction house to see the Faire plan.");
+    expect(n.textContent?.split("Ask Claude to choose your auction house to see the Faire plan.")).toHaveLength(2);
+    const faires = events(section(n, "Coming up")).filter((e) => e.textContent?.includes("Darkmoon Faire"));
+    expect(faires[0]?.textContent).toContain("Ask Claude");
+    expect(faires[1]?.textContent).not.toContain("Ask Claude");
     expect(events(section(n, "On now"))[0]?.textContent).not.toContain("Ask Claude");
   });
 
@@ -140,14 +157,14 @@ describe("renderHolidays: Faire plan", () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
-  it("makes one call when two Faire rows are clicked together", async () => {
+  it("makes one call when the button is clicked twice at once", async () => {
     const call = vi.fn<Call>().mockResolvedValue(ok(faire));
     const n = mount(holidays, call);
-    const [a, b] = planButtons(n);
+    const [a] = planButtons(n);
     a!.click();
-    b!.click();
+    a!.click();
     expect(call).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(n.querySelectorAll(".plan table")).toHaveLength(4));
+    await vi.waitFor(() => expect(n.querySelectorAll(".plan table")).toHaveLength(2));
   });
 
   it("shows the text of an isError result, and retries on the next click", async () => {
