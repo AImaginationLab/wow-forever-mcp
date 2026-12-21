@@ -1,8 +1,8 @@
 # wow-forever-mcp
 
-An MCP server for World of Warcraft Forever. It lets Claude (or any MCP client) look up items, recipes, auction house prices and characters through Blizzard's official API, and answer trader questions like "what should I craft tonight?"
+Ask Claude what to craft, flip or buy in WoW Forever.
 
-It runs locally over stdio, only reads data, and doesn't save anything to disk.
+This MCP server connects Claude to Blizzard's WoW Forever API: auction house prices, items, recipes and your character's professions. It runs on your computer and only reads data.
 
 *Unofficial. Not affiliated with Blizzard Entertainment. World of Warcraft and Battle.net are trademarks of Blizzard Entertainment, Inc.*
 
@@ -108,16 +108,43 @@ Deals can be wrong or bait, so check in game before you buy.
 
 Every answer is worked out from Blizzard's data at the moment you ask. Nothing is written to disk and there's no history, so there's nothing to back up or leak. The catch: without history, "market price" describes what's listed now, not what has actually sold.
 
-## Skills and prompts
+## Running the skills
 
 Four ready-made workflows chain the tools together:
 
-- `wow-crafting-advisor`: what to craft and where to sell it
-- `wow-material-shopper`: which materials to stock up on
-- `wow-deal-hunter`: underpriced listings and vendor flips
-- `wow-faire-prep`: getting ready for the Darkmoon Faire
+| Skill | Takes | What you get |
+| --- | --- | --- |
+| `wow-crafting-advisor` | character, house | the most profitable things to craft, what the materials cost, and where to list them |
+| `wow-material-shopper` | character, house | the materials your recipes use that are cheap right now |
+| `wow-deal-hunter` | house | underpriced listings and vendor flips worth doing |
+| `wow-faire-prep` | house | which Darkmoon decks to build or buy, and the cheapest tickets |
 
-They come as MCP prompts, as Agent Skills you can copy into Claude Code (`cp -R skills/wow-* ~/.claude/skills/`), and through the MCP Skills extension for clients that support it.
+The house is optional if you've set `WOW_DEFAULT_HOUSE`.
+
+**In Claude Code, as MCP prompts.** These work as soon as the server is added. Type `/` to see them:
+
+```
+/mcp__wow-forever__wow-crafting-advisor name-surname 116
+/mcp__wow-forever__wow-material-shopper name-surname 116
+/mcp__wow-forever__wow-deal-hunter 116
+/mcp__wow-forever__wow-faire-prep 116
+```
+
+**In Claude Code, as skills.** Copy them in once:
+
+```sh
+cp -R skills/wow-* ~/.claude/skills/
+```
+
+Then run one by name, or just ask and Claude picks the right one:
+
+```
+/wow-crafting-advisor for name-surname on house 116
+> what should name-surname craft tonight?
+> anything cheap I should flip on house 116?
+```
+
+**In other MCP clients,** the four workflows show up wherever the client lists a server's prompts. Clients that support the MCP Skills extension can also load the skills straight from the server.
 
 ## Rate limits
 
