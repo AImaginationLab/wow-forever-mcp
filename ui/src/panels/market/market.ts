@@ -1,14 +1,12 @@
-import type { CallToolResult } from "@modelcontextprotocol/client";
-import { formatCount, isRecord, num, records, str, type Row } from "../../shared/data";
+import { callOnce } from "../../shared/calls";
+import { countColumn, itemColumn, moneyColumn, nameColumn, textColumn } from "../../shared/columns";
+import { characterName, formatCount, isRecord, num, records, str, strings, type Row } from "../../shared/data";
 import { renderDepth } from "../../shared/depth";
 import { el } from "../../shared/dom";
 import { panelHeader } from "../../shared/header";
-import { moneyCopper, moneyText } from "../../shared/money";
-import { errorText, rejectionText, type PanelContext } from "../../shared/panel";
-import { qualityClass } from "../../shared/quality";
+import { notesFooter } from "../../shared/notes";
+import { rejectionText, type PanelContext } from "../../shared/panel";
 import { sortableTable, type Column } from "../../shared/table";
-
-const NONE = "—";
 
 type Layout = {
   key: "deals" | "flips" | "crafts" | "materials";
@@ -17,53 +15,6 @@ type Layout = {
   // The wow_market_depth arguments for a row, without house_id; null: no drawer.
   depthArgs: (row: Row) => Record<string, number> | null;
 };
-
-const itemName = (r: Row): string => str(r.name) || `Item ${num(r.item_id) ?? "?"}`;
-
-function itemColumn(withQuality: boolean): Column<Row> {
-  return {
-    key: "item",
-    label: "Item",
-    sort: itemName,
-    cell: (r) => el("span", { class: withQuality ? qualityClass(str(r.quality)) : "", title: itemName(r) }, itemName(r)),
-  };
-}
-
-function textColumn(key: string, label: string, field: string, titleField?: string): Column<Row> {
-  return {
-    key,
-    label,
-    sort: (r) => str(r[field]) || null,
-    cell: (r) => el("span", { title: titleField ? str(r[titleField]) : str(r[field]) }, str(r[field]) || NONE),
-  };
-}
-
-function moneyColumn(key: string, label: string, field: string, missing = NONE, reasonField?: string): Column<Row> {
-  return {
-    key,
-    label,
-    align: "right",
-    sort: (r) => moneyCopper(r[field]),
-    cell: (r) => {
-      const text = moneyText(r[field]);
-      if (text !== null) return text;
-      return el("span", { class: "muted", title: reasonField ? str(r[reasonField]) : "" }, missing);
-    },
-  };
-}
-
-function countColumn(key: string, label: string, field: string, suffix = ""): Column<Row> {
-  return {
-    key,
-    label,
-    align: "right",
-    sort: (r) => num(r[field]),
-    cell: (r) => {
-      const n = num(r[field]);
-      return n === null ? NONE : formatCount(n) + suffix;
-    },
-  };
-}
 
 const dealColumn: Column<Row> = {
   key: "deal",
@@ -77,13 +28,8 @@ const dealColumn: Column<Row> = {
   },
 };
 
-// "testy-mctestface" -> "Testy-Mctestface"
-function characterName(data: Row): string {
-  return str(data.character)
-    .split("-")
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-    .join("-");
-}
+// "Crafts for Testy-Mctestface", or the bare title without a character.
+const forCharacter = (title: string) => (d: Row) => (str(d.character) ? `${title} for ${characterName(str(d.character))}` : title);
 
 const itemOnly = (r: Row) => {
   const id = num(r.item_id);
@@ -95,7 +41,7 @@ const layouts: Layout[] = [
     key: "deals",
     title: () => "Deals",
     columns: [
-      itemColumn(true),
+      itemColumn({ quality: true }),
       countColumn("units", "Units", "units"),
       moneyColumn("cost", "Cost", "cost"),
       moneyColumn("profit", "Profit", "profit"),
@@ -111,7 +57,7 @@ const layouts: Layout[] = [
     key: "flips",
     title: () => "Vendor flips",
     columns: [
-      itemColumn(false),
+      itemColumn(),
       moneyColumn("vendor", "Vendor price", "vendor_price_per_unit"),
       moneyColumn("market", "Market", "market_unit_price"),
       moneyColumn("profit", "Profit each", "profit_per_unit"),
@@ -121,12 +67,12 @@ const layouts: Layout[] = [
   },
   {
     key: "crafts",
-    title: (d) => (str(d.character) ? "Crafts for " + characterName(d) : "Crafts"),
+    title: forCharacter("Crafts"),
     columns: [
-      textColumn("recipe", "Recipe", "name", "note"),
+      nameColumn("recipe", "Recipe", (r) => str(r.name), { lines: (r) => [str(r.reason), str(r.note)] }),
       textColumn("product", "Product", "product"),
-      moneyColumn("cost", "Cost", "cost", "unknown", "reason"),
-      moneyColumn("profit", "Profit", "profit", "unknown", "reason"),
+      moneyColumn("cost", "Cost", "cost", { missing: "unknown", reason: "reason" }),
+      moneyColumn("profit", "Profit", "profit", { missing: "unknown", reason: "reason" }),
       countColumn("margin", "Margin", "margin_pct", "%"),
       countColumn("listed", "Listed", "product_listed"),
     ],
@@ -137,9 +83,9 @@ const layouts: Layout[] = [
   },
   {
     key: "materials",
-    title: (d) => (str(d.character) ? "Materials for " + characterName(d) : "Materials"),
+    title: forCharacter("Materials"),
     columns: [
-      itemColumn(false),
+      itemColumn(),
       moneyColumn("cheapest", "Cheapest", "cheapest_unit_price"),
       moneyColumn("market", "Market", "market_unit_price"),
       countColumn("listed", "Listed", "listed_quantity"),
@@ -149,36 +95,17 @@ const layouts: Layout[] = [
   },
 ];
 
-function footer(data: Row): HTMLElement | null {
-  const warning = str(data.warning);
-  const notes = (Array.isArray(data.notes) ? data.notes.map(str) : []).filter((n) => n !== "");
-  if (!warning && notes.length === 0) return null;
-  return el(
-    "footer",
-    { class: "panel-foot" },
-    warning ? el("p", { class: "warning" }, warning) : null,
-    ...notes.map((n) => el("p", { class: "note" }, n)),
-  );
-}
-
-function depthResult(result: CallToolResult): Node {
-  if (result.isError || result.structuredContent === undefined) {
-    return el("p", { class: "error" }, errorText(result));
-  }
-  return renderDepth(result.structuredContent);
-}
-
 // renderMarket draws the Market panel for wow_find_deals, wow_vendor_flips,
 // wow_character_crafts and wow_profession_materials. A row click opens the
-// item's market depth in a drawer under it; each row calls at most once.
+// item's market depth in a drawer under it; a depth that loaded is kept, a
+// failed one is called again on the next open.
 export function renderMarket(data: unknown, ctx: PanelContext): Node {
   if (!isRecord(data)) throw new Error("market: not an object");
   const layout = layouts.find((l) => Array.isArray(data[l.key]));
   if (!layout) throw new Error("market: unknown result");
 
   const house = num(data.house_id);
-  const results = new WeakMap<Row, CallToolResult>();
-  const inflight = new WeakMap<Row, Promise<CallToolResult>>();
+  const calls = callOnce(ctx.call);
 
   const toggle = (row: Row, tr: HTMLTableRowElement): void => {
     const open = tr.nextElementSibling;
@@ -194,31 +121,16 @@ export function renderMarket(data: unknown, ctx: PanelContext): Node {
     tr.after(el("tr", { class: "drawer" }, cell));
     tr.setAttribute("aria-expanded", "true");
 
-    const done = results.get(row);
-    if (done) {
-      cell.append(depthResult(done));
+    const callArgs = house === null ? args : { ...args, house_id: house };
+    const key = JSON.stringify(callArgs);
+    const kept = calls.cached(key);
+    if (kept) {
+      cell.append(renderDepth(kept));
       return;
     }
     cell.append(el("p", { class: "status" }, "Loading market depth…"));
-    let pending = inflight.get(row);
-    if (!pending) {
-      let call: Promise<CallToolResult>;
-      try {
-        call = ctx.call("wow_market_depth", house === null ? args : { ...args, house_id: house });
-      } catch (err) {
-        call = Promise.reject(err);
-      }
-      // Only results are kept: after a failed call, opening the row again retries.
-      pending = call
-        .then((result) => {
-          results.set(row, result);
-          return result;
-        })
-        .finally(() => inflight.delete(row));
-      inflight.set(row, pending);
-    }
-    pending.then(
-      (result) => cell.replaceChildren(depthResult(result)),
+    calls.run(key, "wow_market_depth", callArgs).then(
+      (depth) => cell.replaceChildren(renderDepth(depth)),
       (err: unknown) => cell.replaceChildren(el("p", { class: "error" }, rejectionText(err))),
     );
   };
@@ -228,5 +140,11 @@ export function renderMarket(data: unknown, ctx: PanelContext): Node {
     onRowClick: toggle,
     canClick: (row) => layout.depthArgs(row) !== null,
   });
-  return el("div", { class: "market" }, panelHeader(layout.title(data), data), table, footer(data));
+  return el(
+    "div",
+    { class: "market" },
+    panelHeader(layout.title(data), data),
+    table,
+    notesFooter(strings(data.notes), str(data.warning)),
+  );
 }

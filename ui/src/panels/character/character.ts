@@ -1,10 +1,10 @@
-import type { CallToolResult } from "@modelcontextprotocol/client";
-import { isRecord, num, records, str, type Row } from "../../shared/data";
+import { callOnce } from "../../shared/calls";
+import { NONE } from "../../shared/columns";
+import { capitalize, isRecord, num, records, str, strings, type Row } from "../../shared/data";
 import { el } from "../../shared/dom";
-import { errorText, rejectionText, type PanelContext } from "../../shared/panel";
+import { notesFooter } from "../../shared/notes";
+import { rejectionText, type PanelContext } from "../../shared/panel";
 import { qualityClass } from "../../shared/quality";
-
-const NONE = "—";
 
 type TabKey = "gear" | "professions" | "house";
 
@@ -14,8 +14,6 @@ const tabs: { key: TabKey; label: string; tool: string }[] = [
   { key: "house", label: "Auction house", tool: "wow_find_auction_house" },
 ];
 
-const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-
 // "MAIN_HAND" -> "Main hand"
 const slotName = (slot: string): string => capitalize(slot.replace(/_/g, " ").toLowerCase());
 
@@ -24,35 +22,41 @@ function houseLabel(h: Row): string {
   return [capitalize(str(h.faction)), str(h.unofficial_realm_type)].filter((p) => p !== "").join(" · ");
 }
 
-function notes(data: Row): HTMLElement[] {
-  const lines = [...(Array.isArray(data.notes) ? data.notes : []), data.note, data.keep_it].map(str).filter((n) => n !== "");
-  const warning = str(data.warning);
-  return [...(warning ? [el("p", { class: "warning" }, warning)] : []), ...lines.map((n) => el("p", { class: "note" }, n))];
+// A view's content, then the result's warning and notes.
+function withNotes(data: Row, content: Node[]): Node[] {
+  const foot = notesFooter([...strings(data.notes), str(data.note), str(data.keep_it)], str(data.warning));
+  return foot ? [...content, foot] : content;
 }
 
-function table(heads: string[], rows: (Node | string)[][]): HTMLElement {
+// A column of the plain tables below: its label and its kind, which sets the
+// cell class ("wide" for the column that gets the most room, "num" for
+// numbers).
+type Head = { label: string; kind?: "wide" | "num" };
+
+function table(heads: Head[], rows: (Node | string)[][]): HTMLElement {
+  const cls = (i: number): string => heads[i]?.kind ?? "";
   return el(
     "table",
     {},
-    el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
-    el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((c) => el("td", {}, c))))),
+    el("thead", {}, el("tr", {}, ...heads.map((h, i) => el("th", { class: cls(i) }, h.label)))),
+    el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((c, i) => el("td", { class: cls(i) }, c))))),
   );
 }
 
 function gearView(data: Row): Node[] {
   const items = records(data.items);
-  if (items.length === 0) return [el("p", { class: "status" }, "No equipment."), ...notes(data)];
+  if (items.length === 0) return withNotes(data, [el("p", { class: "status" }, "No equipment.")]);
   const rows = items.map((i) => {
     const name = str(i.name) || `Item ${num(i.item_id) ?? "?"}`;
     const level = num(i.item_level);
     return [slotName(str(i.slot)), el("span", { class: qualityClass(str(i.quality)), title: name }, name), level === null ? NONE : String(level)];
   });
-  return [table(["Slot", "Item", "Item level"], rows), ...notes(data)];
+  return withNotes(data, [table([{ label: "Slot" }, { label: "Item", kind: "wide" }, { label: "Item level", kind: "num" }], rows)]);
 }
 
 function professionsView(data: Row): Node[] {
   const list = records(data.professions);
-  if (list.length === 0) return [el("p", { class: "status" }, "No professions."), ...notes(data)];
+  if (list.length === 0) return withNotes(data, [el("p", { class: "status" }, "No professions.")]);
   const rows = list.map((p) => {
     const points = num(p.skill_points) ?? 0;
     const max = num(p.max_skill_points);
@@ -62,7 +66,7 @@ function professionsView(data: Row): Node[] {
     const recipes = Array.isArray(p.known_recipes) ? p.known_recipes.length : 0;
     return [str(p.name) || NONE, skill, String(recipes)];
   });
-  return [table(["Profession", "Skill", "Recipes"], rows), ...notes(data)];
+  return withNotes(data, [table([{ label: "Profession" }, { label: "Skill", kind: "wide" }, { label: "Recipes", kind: "num" }], rows)]);
 }
 
 function houseLine(prefix: string, h: Row): HTMLElement {
@@ -78,12 +82,15 @@ function houseView(data: Row): Node[] {
   if (!isRecord(data.house) && candidates.length > 0) {
     out.push(
       el("p", { class: "status" }, "No house matched. Candidates:"),
-      table(["Id", "Name", "Label"], candidates.map((c) => [String(num(c.id) ?? NONE), str(c.name), houseLabel(c)])),
+      table(
+        [{ label: "Id", kind: "num" }, { label: "Name", kind: "wide" }, { label: "Label" }],
+        candidates.map((c) => [String(num(c.id) ?? NONE), el("span", { title: str(c.name) }, str(c.name)), houseLabel(c)]),
+      ),
     );
   } else if (out.length === 0) {
     out.push(el("p", { class: "status" }, "No auction house found."));
   }
-  return [...out, ...notes(data)];
+  return withNotes(data, out);
 }
 
 const views: Record<TabKey, (data: Row) => Node[]> = { gear: gearView, professions: professionsView, house: houseView };
@@ -121,41 +128,16 @@ export function renderCharacter(data: unknown, ctx: PanelContext): Node {
   if (opening === null) throw new Error("character: unknown result");
   const slug = str(data.character);
 
-  const cache = new Map<string, Row>();
-  const inflight = new Map<string, Promise<Row>>();
-  let profile: Row | null = opening === "profile" ? data : null;
+  const calls = callOnce(ctx.call);
+  calls.keep(opening, data);
   let profileError = "";
-  if (opening !== "profile") cache.set(opening, data);
-
-  // One call per key at a time; only successes are kept.
-  const fetchRow = (key: string, tool: string): Promise<Row> => {
-    const done = cache.get(key);
-    if (done) return Promise.resolve(done);
-    let pending = inflight.get(key);
-    if (!pending) {
-      let call: Promise<CallToolResult>;
-      try {
-        call = ctx.call(tool, { character: slug });
-      } catch (err) {
-        call = Promise.reject(err);
-      }
-      pending = call
-        .then((result) => {
-          if (result.isError || !isRecord(result.structuredContent)) throw new Error(errorText(result));
-          cache.set(key, result.structuredContent);
-          return result.structuredContent;
-        })
-        .finally(() => inflight.delete(key));
-      inflight.set(key, pending);
-    }
-    return pending;
-  };
 
   const title = el("h1", {}, slug);
   const sub = el("p", { class: "sub" });
   const problem = el("p", { class: "small error" });
   const head = el("header", { class: "panel-head" }, title, sub);
   const drawHead = (): void => {
+    const profile = calls.cached("profile");
     title.textContent = profile ? [str(profile.name), str(profile.surname)].filter((p) => p !== "").join(" ") || slug : slug;
     sub.replaceChildren(...(profile ? [el("span", {}, headerLeft(profile)), headerLastLogin(profile)] : []).filter((p): p is HTMLElement => p !== null));
     problem.textContent = profileError;
@@ -163,10 +145,9 @@ export function renderCharacter(data: unknown, ctx: PanelContext): Node {
     else problem.remove();
   };
   const loadProfile = (): void => {
-    if (profile || inflight.has("profile")) return;
-    fetchRow("profile", "wow_get_character").then(
-      (row) => {
-        profile = row;
+    if (calls.cached("profile") || calls.pending("profile")) return;
+    calls.run("profile", "wow_get_character", { character: slug }).then(
+      () => {
         profileError = "";
         drawHead();
       },
@@ -197,13 +178,13 @@ export function renderCharacter(data: unknown, ctx: PanelContext): Node {
     active = key;
     tabs.forEach((t, i) => buttons[i]!.setAttribute("aria-selected", String(t.key === key)));
     loadProfile();
-    const cached = cache.get(key);
+    const cached = calls.cached(key);
     if (cached) {
       body.replaceChildren(...views[key](cached));
       return;
     }
     body.replaceChildren(el("p", { class: "status" }, "Loading…"));
-    fetchRow(key, tab.tool).then(
+    calls.run(key, tab.tool, { character: slug }).then(
       (row) => {
         if (active === key) body.replaceChildren(...views[key](row));
       },

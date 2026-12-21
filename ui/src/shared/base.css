@@ -1,4 +1,5 @@
-/* Host CSS variables win; the fallbacks follow the theme. */
+/* Host CSS variables win; the fallbacks follow the theme. Quality colours
+   are darker on a light background so they stay readable. */
 :root {
   --fallback-text: #1f1f1f;
   --fallback-text-2: #5f6368;
@@ -7,7 +8,9 @@
   --fallback-danger: #b3261e;
   --fallback-warning: #8a5a00;
   --fallback-bar: #3b6fd4;
-  --q-uncommon: #1a8f00;
+  --q-poor: #6b6b6b;
+  --q-uncommon: #178000;
+  --q-legendary: #ad5700;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -17,7 +20,9 @@
     --fallback-danger: #f28b82;
     --fallback-warning: #fdd663;
     --fallback-bar: #8ab4f8;
+    --q-poor: #9d9d9d;
     --q-uncommon: #1eff00;
+    --q-legendary: #ff8000;
   }
 }
 :root[data-theme="dark"] {
@@ -27,7 +32,9 @@
   --fallback-danger: #f28b82;
   --fallback-warning: #fdd663;
   --fallback-bar: #8ab4f8;
+  --q-poor: #9d9d9d;
   --q-uncommon: #1eff00;
+  --q-legendary: #ff8000;
 }
 :root[data-theme="light"] {
   --fallback-text: #1f1f1f;
@@ -36,7 +43,9 @@
   --fallback-danger: #b3261e;
   --fallback-warning: #8a5a00;
   --fallback-bar: #3b6fd4;
-  --q-uncommon: #1a8f00;
+  --q-poor: #6b6b6b;
+  --q-uncommon: #178000;
+  --q-legendary: #ad5700;
 }
 
 * {
@@ -64,10 +73,16 @@ p {
 }
 .status,
 .empty,
-.muted {
+.muted,
+.note,
+.small {
   color: var(--color-text-secondary, var(--fallback-text-2));
 }
-.error {
+.small {
+  font-size: var(--font-text-xs-size, 12px);
+}
+.error,
+.small.error {
   color: var(--color-text-danger, var(--fallback-danger));
 }
 .warning {
@@ -91,41 +106,76 @@ p {
   margin-top: 10px;
   font-size: var(--font-text-xs-size, 12px);
 }
-.panel-foot .note {
-  color: var(--color-text-secondary, var(--fallback-text-2));
-}
 
+/* Number cells size to their content and are never cut. Text cells share
+   the rest, the name column most of it, and cut long text with an ellipsis
+   (the full text is in a title). */
 table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
 }
 th,
 td {
   padding: 6px 8px;
   text-align: left;
   border-bottom: 1px solid var(--color-border-secondary, var(--fallback-border));
+}
+th:not(.num),
+td:not(.num) {
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+th:not(.num) {
+  width: 20%;
+}
+th.wide {
+  width: 38%;
+}
+th.num,
+td.num {
+  width: 1%;
+  white-space: nowrap;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 th {
   color: var(--color-text-secondary, var(--fallback-text-2));
   font-weight: 600;
 }
-th.sortable {
+th button {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
-  user-select: none;
 }
-th[aria-sort="ascending"]::after {
+th button:focus-visible {
+  outline: 2px solid var(--color-ring-primary, var(--fallback-bar));
+  outline-offset: 2px;
+}
+th[aria-sort="ascending"] button::after {
   content: " ▲";
 }
-th[aria-sort="descending"]::after {
+th[aria-sort="descending"] button::after {
   content: " ▼";
 }
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.name-cell .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name-cell .small {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 tr.clickable {
   cursor: pointer;
@@ -170,12 +220,9 @@ tr.drawer > td {
   border-radius: 2px;
   background: var(--color-text-info, var(--fallback-bar));
 }
-.depth .note {
-  color: var(--color-text-secondary, var(--fallback-text-2));
-}
 
 .q-poor {
-  color: #9d9d9d;
+  color: var(--q-poor);
 }
 .q-common {
   color: inherit;
@@ -190,5 +237,5 @@ tr.drawer > td {
   color: #a335ee;
 }
 .q-legendary {
-  color: #ff8000;
+  color: var(--q-legendary);
 }

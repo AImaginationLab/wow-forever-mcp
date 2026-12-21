@@ -2,23 +2,15 @@ import { describe, expect, it } from "vitest";
 import { renderFairePanel } from "../src/panels/faire/faire";
 import { renderFaire } from "../src/shared/faire";
 import faire from "./fixtures/wow_darkmoon_faire.json";
+import { headers, mount as place, rows as body, sortButton } from "./helpers";
 
-function mount(data: unknown): HTMLElement {
-  const root = document.createElement("div");
-  root.append(renderFaire(data));
-  document.body.replaceChildren(root);
-  return root;
-}
-
+const mount = (data: unknown) => place(renderFaire(data));
 const tables = (n: HTMLElement) => [...n.querySelectorAll("table")];
-const headers = (t: Element) => [...t.querySelectorAll("thead th")].map((th) => th.textContent);
-const body = (t: Element) => [...t.querySelectorAll<HTMLTableRowElement>("tbody tr")];
 const money = (copper: number, text: string) => ({ copper, text });
 
 describe("Faire panel", () => {
   it("shows the title, the house line and the plan", () => {
-    const root = document.createElement("div");
-    root.append(renderFairePanel(faire));
+    const root = place(renderFairePanel(faire));
     expect(root.querySelector("h1")?.textContent).toBe("Darkmoon Faire");
     expect(root.querySelector(".panel-head")?.textContent).toContain("on House 116 (Blackwater · PvP)");
     expect(root.querySelectorAll("table")).toHaveLength(2);
@@ -83,12 +75,12 @@ describe("renderFaire", () => {
       turn_ins: [],
     };
     const n = mount(data);
-    const th = [...n.querySelectorAll<HTMLElement>("thead th")].find((h) => h.textContent === "Net")!;
-    const names = () => body(tables(n)[0]!).map((r) => r.querySelector("td")?.textContent);
-    th.click();
-    expect(names()).toEqual(["Delta Deck", "Alpha Deck", "Gamma Deck", "Beta Deck"]);
-    th.click();
+    const net = sortButton(n, "Net");
+    const names = () => body(tables(n)[0]!).map((r) => r.querySelector("td .name")?.textContent);
+    net.click();
     expect(names()).toEqual(["Gamma Deck", "Alpha Deck", "Delta Deck", "Beta Deck"]);
+    net.click();
+    expect(names()).toEqual(["Delta Deck", "Alpha Deck", "Gamma Deck", "Beta Deck"]);
     expect(body(tables(n)[0]!)[1]?.textContent).toContain("5s 0c");
   });
 

@@ -5,7 +5,11 @@ export type Column<T> = {
   label: string;
   sort?: (row: T) => number | string | null;
   cell: (row: T) => Node | string;
+  // Right-aligned columns hold numbers: they size to their content and sort
+  // largest first on the first click.
   align?: "left" | "right";
+  // The column that gets the larger share of the width (the name).
+  wide?: boolean;
 };
 
 export type TableOptions<T> = {
@@ -19,6 +23,8 @@ function compare(a: number | string, b: number | string): number {
   if (typeof a === "number" && typeof b === "number") return a - b;
   return String(a).localeCompare(String(b));
 }
+
+const cellClass = <T>(c: Column<T>): string => (c.align === "right" ? "num" : c.wide ? "wide" : "");
 
 export function sortableTable<T>(columns: Column<T>[], rows: T[], opts: TableOptions<T>): HTMLElement {
   if (rows.length === 0) return el("p", { class: "empty" }, opts.empty);
@@ -46,8 +52,7 @@ export function sortableTable<T>(columns: Column<T>[], rows: T[], opts: TableOpt
     for (const row of ordered) {
       const tr = document.createElement("tr");
       for (const c of columns) {
-        const td = el("td", { class: c.align === "right" ? "num" : "" }, c.cell(row));
-        tr.append(td);
+        tr.append(el("td", { class: cellClass(c) }, c.cell(row)));
       }
       if (opts.onRowClick && (opts.canClick?.(row) ?? true)) {
         const handler = opts.onRowClick;
@@ -62,25 +67,31 @@ export function sortableTable<T>(columns: Column<T>[], rows: T[], opts: TableOpt
       }
       tbody.append(tr);
     }
-    for (const th of headRow.children) {
+    for (const th of headRow.querySelectorAll("th[aria-sort]")) {
       const active = th.getAttribute("data-key") === sortKey;
       th.setAttribute("aria-sort", active ? (dir === 1 ? "ascending" : "descending") : "none");
     }
   }
 
   for (const c of columns) {
-    const th = el("th", { class: c.align === "right" ? "num" : "" }, c.label);
+    const th = el("th", { class: cellClass(c) });
     th.setAttribute("data-key", c.key);
     if (c.sort) {
-      th.classList.add("sortable");
-      th.addEventListener("click", () => {
+      // A button, so the header is reachable and works from the keyboard.
+      const button = el("button", { class: "sort" }, c.label);
+      button.setAttribute("type", "button");
+      button.addEventListener("click", () => {
         if (sortKey === c.key) dir = dir === 1 ? -1 : 1;
         else {
           sortKey = c.key;
-          dir = 1;
+          dir = c.align === "right" ? -1 : 1;
         }
         render();
       });
+      th.setAttribute("aria-sort", "none");
+      th.append(button);
+    } else {
+      th.append(c.label);
     }
     headRow.append(th);
   }

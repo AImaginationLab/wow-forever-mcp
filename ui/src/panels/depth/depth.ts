@@ -1,4 +1,5 @@
-import { isRecord, num, str } from "../../shared/data";
+import { itemName } from "../../shared/columns";
+import { isRecord, str } from "../../shared/data";
 import { renderDepth } from "../../shared/depth";
 import { el } from "../../shared/dom";
 import { panelHeader } from "../../shared/header";
@@ -8,7 +9,8 @@ import { qualityClass } from "../../shared/quality";
 // renderDepth also draws the notes.
 export function renderDepthPanel(data: unknown): Node {
   if (!isRecord(data)) throw new Error("depth: not an object");
-  const name = str(data.name) || `Item ${num(data.item_id) ?? "?"}`;
-  const title = el("span", { class: qualityClass(str(data.quality)) }, name);
-  return el("div", { class: "market" }, panelHeader(title, data), renderDepth(data));
+  const name = itemName(data);
+  const quality = qualityClass(str(data.quality));
+  const title = quality ? el("span", { class: quality }, name) : name;
+  return el("div", { class: "depth-panel" }, panelHeader(title, data), renderDepth(data));
 }

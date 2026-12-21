@@ -1,20 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CallToolResult } from "@modelcontextprotocol/client";
 import { renderHolidays } from "../src/panels/holidays/holidays";
-import type { PanelContext } from "../src/shared/panel";
 import holidays from "./fixtures/wow_holidays.json";
 import faire from "./fixtures/wow_darkmoon_faire.json";
 
-type Call = PanelContext["call"];
+import { failed, mount as place, ok, type Call } from "./helpers";
 
-function mount(data: unknown, call: Call = vi.fn<Call>()): HTMLElement {
-  const root = document.createElement("div");
-  root.append(renderHolidays(data, { call }));
-  document.body.replaceChildren(root);
-  return root;
-}
-
-const ok = (structuredContent: unknown): CallToolResult => ({ content: [], structuredContent: structuredContent as Record<string, unknown> });
+const mount = (data: unknown, call: Call = vi.fn<Call>()) => place(renderHolidays(data, { call }));
 const section = (n: HTMLElement, title: string) => [...n.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === title);
 const events = (s: Element | undefined) => [...(s?.querySelectorAll(".event") ?? [])];
 const planButtons = (n: HTMLElement) => [...n.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.textContent === "Faire plan");
@@ -179,7 +170,7 @@ describe("renderHolidays: Faire plan", () => {
   it("shows the text of an isError result, and retries on the next click", async () => {
     const call = vi
       .fn<Call>()
-      .mockResolvedValueOnce({ isError: true, content: [{ type: "text", text: "house 116 has no snapshot" }] })
+      .mockResolvedValueOnce(failed("house 116 has no snapshot"))
       .mockResolvedValueOnce(ok(faire));
     const n = mount(holidays, call);
     const button = planButtons(n)[0]!;

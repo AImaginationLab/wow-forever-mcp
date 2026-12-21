@@ -1,9 +1,10 @@
-import type { CallToolResult } from "@modelcontextprotocol/client";
-import { isRecord, num, records, str, type Row } from "../../shared/data";
+import { callOnce } from "../../shared/calls";
+import { isRecord, num, records, str, strings, type Row } from "../../shared/data";
 import { calendarDate, dateRange, dayCount } from "../../shared/dates";
 import { el } from "../../shared/dom";
 import { renderFaire } from "../../shared/faire";
-import { errorText, rejectionText, type PanelContext } from "../../shared/panel";
+import { notesFooter } from "../../shared/notes";
+import { rejectionText, type PanelContext } from "../../shared/panel";
 
 const ASK = "Ask Claude to choose your auction house to see the Faire plan.";
 
@@ -42,29 +43,8 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
   const house = num(data.house_id);
   const today = str(data.today);
 
-  let plan: Row | null = null;
-  let inflight: Promise<Row> | null = null;
-  const fetchPlan = (): Promise<Row> => {
-    if (plan) return Promise.resolve(plan);
-    if (!inflight) {
-      let call: Promise<CallToolResult>;
-      try {
-        call = ctx.call("wow_darkmoon_faire", today ? { house_id: house, today } : { house_id: house });
-      } catch (err) {
-        call = Promise.reject(err);
-      }
-      inflight = call
-        .then((result) => {
-          if (result.isError || !isRecord(result.structuredContent)) throw new Error(errorText(result));
-          plan = result.structuredContent;
-          return plan;
-        })
-        .finally(() => {
-          inflight = null;
-        });
-    }
-    return inflight;
-  };
+  const calls = callOnce(ctx.call);
+  const planArgs = today ? { house_id: house, today } : { house_id: house };
 
   const faireActions = (): HTMLElement => {
     if (house === null) return el("p", { class: "small event-actions" }, ASK);
@@ -72,23 +52,20 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
     button.type = "button";
     const problem = el("p", { class: "small error" });
     const view = el("div", { class: "plan" });
-    let shown = false;
     problem.hidden = true;
     view.hidden = true;
     button.addEventListener("click", () => {
-      if (plan) {
-        shown = !shown;
-        view.hidden = !shown;
+      if (calls.cached("plan")) {
+        view.hidden = !view.hidden;
         return;
       }
       button.disabled = true;
       problem.hidden = true;
       problem.textContent = "";
-      fetchPlan().then(
+      calls.run("plan", "wow_darkmoon_faire", planArgs).then(
         (row) => {
           view.replaceChildren(renderFaire(row));
           view.hidden = false;
-          shown = true;
           button.disabled = false;
         },
         (err: unknown) => {
@@ -128,7 +105,6 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
 
   const days = num(data.days);
   const sub = [today ? `Today ${calendarDate(today)}` : "", days === null ? "" : `next ${dayCount(days)}`].filter((p) => p !== "").join(", ");
-  const notes = [str(data.note), ...(Array.isArray(data.notes) ? data.notes.map(str) : [])].filter((n) => n !== "");
   return el(
     "div",
     { class: "holidays" },
@@ -136,6 +112,6 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
     events.length === 0 ? el("p", { class: "empty" }, "Nothing on or coming up in this window.") : null,
     section("On now", open),
     section("Coming up", coming),
-    notes.length > 0 ? el("footer", { class: "panel-foot" }, ...notes.map((n) => el("p", { class: "note" }, n))) : null,
+    notesFooter([str(data.note), ...strings(data.notes)]),
   );
 }

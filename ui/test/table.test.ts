@@ -14,6 +14,7 @@ const rows: Row[] = [
 const names = (t: HTMLElement) =>
   [...t.querySelectorAll("tbody tr")].map((tr) => tr.firstElementChild?.textContent);
 const header = (t: HTMLElement, i: number) => t.querySelectorAll("th")[i] as HTMLElement;
+const sortButton = (t: HTMLElement, i: number) => header(t, i).querySelector("button")!;
 
 describe("sortableTable", () => {
   it("shows the empty text with no rows", () => {
@@ -22,12 +23,27 @@ describe("sortableTable", () => {
     expect(t.textContent).toBe("Nothing here");
   });
 
-  it("sorts ascending then descending, nulls last both ways", () => {
+  it("sorts numbers largest first and text A to Z on the first click, nulls last both ways", () => {
     const t = sortableTable(cols, rows, { empty: "" });
-    header(t, 1).click();
-    expect(names(t)).toEqual(["a", "c", "b"]);
-    header(t, 1).click();
+    sortButton(t, 1).click();
     expect(names(t)).toEqual(["c", "a", "b"]);
+    sortButton(t, 1).click();
+    expect(names(t)).toEqual(["a", "c", "b"]);
+    sortButton(t, 0).click();
+    expect(names(t)).toEqual(["a", "b", "c"]);
+  });
+
+  it("makes sortable headers buttons and marks the sorted one with aria-sort", () => {
+    const t = sortableTable([...cols, { key: "x", label: "X", cell: () => "x" }], rows, { empty: "" });
+    const b = sortButton(t, 0);
+    expect(b.tagName).toBe("BUTTON");
+    expect(b.type).toBe("button");
+    expect(header(t, 2).querySelector("button")).toBeNull();
+    expect(header(t, 2).hasAttribute("aria-sort")).toBe(false);
+    expect(header(t, 0).getAttribute("aria-sort")).toBe("none");
+    b.click();
+    expect(header(t, 0).getAttribute("aria-sort")).toBe("ascending");
+    expect(header(t, 1).getAttribute("aria-sort")).toBe("none");
   });
 
   it("leaves rows that canClick rejects unclickable", () => {

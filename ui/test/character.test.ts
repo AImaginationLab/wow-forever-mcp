@@ -1,15 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CallToolResult } from "@modelcontextprotocol/client";
 import { renderCharacter } from "../src/panels/character/character";
-import type { PanelContext } from "../src/shared/panel";
 import profile from "./fixtures/wow_get_character.json";
 import equipment from "./fixtures/wow_get_character_equipment.json";
 import professions from "./fixtures/wow_get_character_professions.json";
 import house from "./fixtures/wow_find_auction_house.json";
+import { failed, mount as place, ok, type Call } from "./helpers";
 
-type Call = PanelContext["call"];
-
-const ok = (structuredContent: unknown): CallToolResult => ({ content: [], structuredContent: structuredContent as Record<string, unknown> });
 const byTool: Record<string, unknown> = {
   wow_get_character: profile,
   wow_get_character_equipment: equipment,
@@ -18,12 +14,7 @@ const byTool: Record<string, unknown> = {
 };
 const answering = () => vi.fn<Call>(async (name) => ok(byTool[name]));
 
-function mount(data: unknown, call: Call = answering()): HTMLElement {
-  const root = document.createElement("div");
-  root.append(renderCharacter(data, { call }));
-  document.body.replaceChildren(root);
-  return root;
-}
+const mount = (data: unknown, call: Call = answering()) => place(renderCharacter(data, { call }));
 
 const tab = (n: HTMLElement, label: string) =>
   [...n.querySelectorAll<HTMLButtonElement>("[role=tab]")].find((t) => t.textContent === label)!;
@@ -75,7 +66,7 @@ describe("renderCharacter: header", () => {
 
   it("keeps the slug and shows the error when the automatic call fails, and the panel stays usable", async () => {
     const call = vi.fn<Call>(async (name) =>
-      name === "wow_get_character" ? { isError: true, content: [{ type: "text", text: "no such character" }] } : ok(byTool[name]),
+      name === "wow_get_character" ? failed("no such character") : ok(byTool[name]),
     );
     const n = mount(equipment, call);
     await vi.waitFor(() => expect(n.querySelector(".panel-head .error")?.textContent).toBe("no such character"));
@@ -162,7 +153,7 @@ describe("renderCharacter: tabs", () => {
 
   it("shows a failed tab call as small text, does not cache it, and retries on the next open", async () => {
     const call = vi.fn<Call>(async (name) => ok(byTool[name]));
-    call.mockResolvedValueOnce({ isError: true, content: [{ type: "text", text: "try later" }] });
+    call.mockResolvedValueOnce(failed("try later"));
     const n = mount(profile, call);
     tab(n, "Professions").click();
     await vi.waitFor(() => expect(panel(n).querySelector(".error")?.textContent).toBe("try later"));

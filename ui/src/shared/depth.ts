@@ -1,11 +1,12 @@
-import { formatCount, isRecord, num, records, str } from "./data";
+import { NONE } from "./columns";
+import { formatCount, isRecord, num, records, str, strings } from "./data";
 import { el } from "./dom";
 import { moneyText } from "./money";
-
-const NONE = "—";
+import { notesFooter } from "./notes";
 
 // The order book of one item (a wow_market_depth result): a bar per price
-// tier, then cheapest and market, the cost to buy N and a list price.
+// tier, then cheapest and market, the cost to buy N, a list price and the
+// notes.
 export function renderDepth(depth: unknown): Node {
   const d = isRecord(depth) ? depth : {};
   const box = el("div", { class: "depth" });
@@ -61,8 +62,7 @@ export function renderDepth(depth: unknown): Node {
     const l = d.suggested_list_price;
     box.append(el("p", {}, `List at ${moneyText(l.unit_price) ?? NONE} (you get ${moneyText(l.net_after_cut) ?? NONE} after the cut)`));
   }
-  for (const n of Array.isArray(d.notes) ? d.notes.map(str) : []) {
-    if (n !== "") box.append(el("p", { class: "note" }, n));
-  }
+  const foot = notesFooter(strings(d.notes));
+  if (foot) box.append(foot);
   return box;
 }

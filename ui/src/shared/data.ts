@@ -19,6 +19,18 @@ export function records(v: unknown): Row[] {
   return Array.isArray(v) ? v.filter(isRecord) : [];
 }
 
+// The non-empty strings of an array; anything else is dropped.
+export function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.map(str).filter((s) => s !== "") : [];
+}
+
 export function formatCount(n: number): string {
   return n.toLocaleString();
+}
+
+export const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+// "testy-mctestface" -> "Testy-Mctestface"
+export function characterName(slug: string): string {
+  return slug.split("-").map(capitalize).join("-");
 }

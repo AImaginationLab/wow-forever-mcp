@@ -23,14 +23,6 @@
   outline: 2px solid var(--color-ring-primary, var(--fallback-bar));
   outline-offset: -2px;
 }
-.character .note,
-.character .small {
-  color: var(--color-text-secondary, var(--fallback-text-2));
-  font-size: var(--font-text-xs-size, 12px);
-}
-.character .small.error {
-  color: var(--color-text-danger, var(--fallback-danger));
-}
 .character .skill {
   display: flex;
   align-items: center;
@@ -42,9 +34,6 @@
   height: 10px;
   border-radius: 2px;
   background: var(--color-border-secondary, var(--fallback-border));
-}
-.character .skill .bar {
-  display: block;
 }
 .character .house-line {
   margin: 0 0 6px;

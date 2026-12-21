@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderDepthPanel } from "../src/panels/depth/depth";
 import { renderDepth } from "../src/shared/depth";
 import depth from "./fixtures/wow_market_depth.json";
+import { mount as place } from "./helpers";
 
 const text = (n: Node) => n.textContent ?? "";
 
@@ -50,17 +51,14 @@ describe("renderDepth", () => {
     const notes = [...n.querySelectorAll("p.note")].map((p) => p.textContent);
     expect(notes).toEqual(["Prices are a snapshot.", "<b>x</b>"]);
     expect(n.querySelector("b")).toBeNull();
-    expect(text(n.querySelector(".depth > p:nth-last-of-type(3)")!)).toContain("List at");
+    const foot = n.lastElementChild;
+    expect(foot?.classList.contains("panel-foot")).toBe(true);
+    expect(text(foot?.previousElementSibling ?? n)).toContain("List at");
   });
 });
 
 describe("renderDepthPanel", () => {
-  const mount = (data: unknown): HTMLElement => {
-    const root = document.createElement("div");
-    root.append(renderDepthPanel(data));
-    document.body.replaceChildren(root);
-    return root;
-  };
+  const mount = (data: unknown) => place(renderDepthPanel(data));
 
   it("titles the panel with the item, the house and the snapshot time", () => {
     const n = mount(depth);
@@ -83,6 +81,12 @@ describe("renderDepthPanel", () => {
 
   it("says when nothing is listed", () => {
     expect(mount({ ...depth, tiers: [] }).textContent).toContain("Not listed right now");
+  });
+
+  it("colours the name only when there is a quality, in its own wrapper", () => {
+    expect(mount(depth).querySelector("h1 .q-common")?.textContent).toBe("Bargain Ore");
+    expect(mount({ ...depth, quality: "" }).querySelector("h1 span")).toBeNull();
+    expect(mount(depth).firstElementChild?.className).toBe("depth-panel");
   });
 
   it("colours the name by quality and falls back to the item id", () => {

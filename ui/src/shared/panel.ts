@@ -12,7 +12,6 @@ const VERSION = "1.0.0";
 const FALLBACK = "Something went wrong.";
 
 export type PanelContext = {
-  input?: Record<string, unknown>;
   call(name: string, args: Record<string, unknown>): Promise<CallToolResult>;
 };
 
@@ -48,13 +47,15 @@ export function startPanel(name: string, render: (data: unknown, ctx: PanelConte
     call: (toolName, args) => app.callServerTool({ name: toolName, arguments: args }),
   };
 
-  app.ontoolinput = (params) => {
-    ctx.input = params?.arguments as Record<string, unknown> | undefined;
-    message("Loading…");
-  };
+  app.ontoolinput = () => message("Loading…");
   app.ontoolresult = (result) => {
-    if (result.isError || result.structuredContent === undefined) {
+    if (result.isError) {
       message(errorText(result), "error");
+      return;
+    }
+    // A result with text only: show the text as it is.
+    if (result.structuredContent === undefined) {
+      message(errorText(result));
       return;
     }
     try {
@@ -67,5 +68,11 @@ export function startPanel(name: string, render: (data: unknown, ctx: PanelConte
   app.onerror = (err) => console.error(err);
   app.onhostcontextchanged = (hostCtx) => applyHost(hostCtx);
 
-  void app.connect().then(() => applyHost(app.getHostContext()));
+  void app.connect().then(
+    () => applyHost(app.getHostContext()),
+    (err: unknown) => {
+      console.error(err);
+      message("Could not connect to the host.", "error");
+    },
+  );
 }

@@ -6,18 +6,9 @@
 .faire .schedule {
   margin: 0 0 4px;
 }
-.faire td {
+.faire td:not(.num) {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.faire .small,
-.holidays .small,
-.holidays .note {
-  color: var(--color-text-secondary, var(--fallback-text-2));
-  font-size: var(--font-text-xs-size, 12px);
-}
-.holidays .small.error {
-  color: var(--color-text-danger, var(--fallback-danger));
 }
 .badge {
   display: inline-block;

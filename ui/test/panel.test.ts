@@ -7,11 +7,14 @@ type Handlers = {
   onhostcontextchanged?: (c: unknown) => void;
   onerror?: (e: unknown) => void;
 };
-const state: { app?: Handlers & { connect: ReturnType<typeof vi.fn>; callServerTool: ReturnType<typeof vi.fn> } } = {};
+const state: {
+  app?: Handlers & { connect: ReturnType<typeof vi.fn>; callServerTool: ReturnType<typeof vi.fn> };
+  connectError?: Error;
+} = {};
 
 vi.mock("@modelcontextprotocol/ext-apps", () => ({
   App: class {
-    connect = vi.fn().mockResolvedValue(undefined);
+    connect = vi.fn(() => (state.connectError ? Promise.reject(state.connectError) : Promise.resolve()));
     getHostContext = vi.fn().mockReturnValue(undefined);
     callServerTool = vi.fn();
     constructor() {
@@ -30,6 +33,7 @@ const text = () => document.body.textContent ?? "";
 beforeEach(() => {
   document.body.innerHTML = "";
   state.app = undefined;
+  state.connectError = undefined;
 });
 
 describe("startPanel", () => {
@@ -67,10 +71,20 @@ describe("startPanel", () => {
     expect(text()).toBe("no such item");
   });
 
-  it("shows an error when structuredContent is missing", () => {
+  it("shows the text of a result without structuredContent in the status style, and isError in red", () => {
     startPanel("x", () => document.createTextNode("ok"));
-    state.app?.ontoolresult?.({ content: [{ type: "text", text: "bad" }] });
-    expect(text()).toBe("bad");
+    state.app?.ontoolresult?.({ content: [{ type: "text", text: "just text" }] });
+    expect(text()).toBe("just text");
+    expect(document.querySelector("p")?.className).toBe("status");
+    state.app?.ontoolresult?.({ isError: true, content: [{ type: "text", text: "bad" }] });
+    expect(document.querySelector("p")?.className).toBe("error");
+  });
+
+  it("says so when the host connection fails", async () => {
+    state.connectError = new Error("no host");
+    startPanel("x", () => document.createTextNode("ok"));
+    await vi.waitFor(() => expect(text()).toBe("Could not connect to the host."));
+    expect(document.querySelector("p")?.className).toBe("error");
   });
 
   it("shows an error when render throws", () => {
