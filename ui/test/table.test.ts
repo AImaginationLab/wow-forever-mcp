@@ -30,6 +30,26 @@ describe("sortableTable", () => {
     expect(names(t)).toEqual(["c", "a", "b"]);
   });
 
+  it("leaves rows that canClick rejects unclickable", () => {
+    const seen: string[] = [];
+    const t = sortableTable(cols, rows, { empty: "", onRowClick: (r) => seen.push(r.name), canClick: (r) => r.n !== null });
+    const trs = [...t.querySelectorAll<HTMLElement>("tbody tr")];
+    trs.forEach((tr) => tr.click());
+    expect(seen).toEqual(["a", "c"]);
+    expect(trs.map((tr) => tr.classList.contains("clickable"))).toEqual([true, false, true]);
+  });
+
+  it("opens a row with Enter or Space", () => {
+    const seen: string[] = [];
+    const t = sortableTable(cols, rows, { empty: "", onRowClick: (r) => seen.push(r.name) });
+    const first = t.querySelector<HTMLElement>("tbody tr")!;
+    expect(first.tabIndex).toBe(0);
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    expect(seen).toEqual(["a", "a"]);
+  });
+
   it("calls onRowClick with the row", () => {
     const seen: string[] = [];
     const t = sortableTable(cols, rows, { empty: "", onRowClick: (r) => seen.push(r.name) });

@@ -11,6 +11,8 @@ export type Column<T> = {
 export type TableOptions<T> = {
   empty: string;
   onRowClick?: (row: T, tr: HTMLTableRowElement) => void;
+  // Rows it returns false for get no click handler. Default: every row.
+  canClick?: (row: T) => boolean;
 };
 
 function compare(a: number | string, b: number | string): number {
@@ -47,10 +49,16 @@ export function sortableTable<T>(columns: Column<T>[], rows: T[], opts: TableOpt
         const td = el("td", { class: c.align === "right" ? "num" : "" }, c.cell(row));
         tr.append(td);
       }
-      if (opts.onRowClick) {
+      if (opts.onRowClick && (opts.canClick?.(row) ?? true)) {
         const handler = opts.onRowClick;
         tr.classList.add("clickable");
+        tr.tabIndex = 0;
         tr.addEventListener("click", () => handler(row, tr));
+        tr.addEventListener("keydown", (e) => {
+          if (e.target !== tr || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          handler(row, tr);
+        });
       }
       tbody.append(tr);
     }

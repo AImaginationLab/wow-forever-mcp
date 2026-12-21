@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/AImaginationLab/wow-forever-mcp/internal/ui"
 	"github.com/AImaginationLab/wow-forever-mcp/internal/wow"
 	"github.com/AImaginationLab/wow-forever-mcp/skills"
 )
@@ -65,13 +66,16 @@ func New(opts Options) *mcp.Server {
 		Logger:       logger,
 		// List capabilities explicitly: the SDK would otherwise add logging,
 		// which 2026-07-28 deprecates (logs go to stderr). Resources carry the
-		// skills of the Skills extension.
+		// skills of the Skills extension and the MCP Apps panels.
 		Capabilities: &mcp.ServerCapabilities{
 			Tools:       &mcp.ToolCapabilities{},
 			Prompts:     &mcp.PromptCapabilities{},
 			Resources:   &mcp.ResourceCapabilities{},
 			Completions: &mcp.CompletionCapabilities{},
-			Extensions:  map[string]any{SkillsExtension: map[string]any{}},
+			Extensions: map[string]any{
+				SkillsExtension: map[string]any{},
+				ui.Extension:    map[string]any{"mimeTypes": []string{ui.MIMEType}},
+			},
 		},
 		CompletionHandler: h.complete,
 		SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) {
@@ -89,6 +93,9 @@ func New(opts Options) *mcp.Server {
 	}
 	registerSkills(s, all)
 	h.registerPrompts(s, all)
+	if err := ui.Register(s); err != nil {
+		panic(err) // embedded files: caught by tests
+	}
 	return s
 }
 
@@ -111,7 +118,8 @@ type handler[In, Out any] func(ctx context.Context, in In) (Out, string, error)
 
 // addTool registers a tool with an input schema inferred from In and
 // adjusted by tune, an output schema inferred from Out, the shared
-// annotations, and text content of summary + serialized JSON.
+// annotations, a link to its panel when it has one, and text content of
+// summary + serialized JSON.
 func addTool[In any, Out any](s *mcp.Server, log *slog.Logger, name, title, desc string, tune func(*jsonschema.Schema), h handler[In, Out]) {
 	in, err := jsonschema.For[In](nil)
 	if err != nil {
@@ -120,7 +128,7 @@ func addTool[In any, Out any](s *mcp.Server, log *slog.Logger, name, title, desc
 	if tune != nil {
 		tune(in)
 	}
-	tool := &mcp.Tool{Name: name, Title: title, Description: desc, InputSchema: in, Annotations: annotations(title)}
+	tool := &mcp.Tool{Name: name, Title: title, Description: desc, InputSchema: in, Annotations: annotations(title), Meta: ui.ToolMeta(name)}
 	mcp.AddTool(s, tool, func(ctx context.Context, _ *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
 		out, summary, err := h(ctx, input)
 		if err != nil {

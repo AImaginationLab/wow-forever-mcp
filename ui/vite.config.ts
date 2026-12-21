@@ -5,6 +5,8 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 export default defineConfig({
   plugins: [viteSingleFile()],
   build: {
+    // No modulepreload polyfill: a panel is one file, and the polyfill holds a fetch.
+    modulePreload: { polyfill: false },
     outDir: process.env.OUT_DIR ?? "dist",
     emptyOutDir: false,
     rollupOptions: { input: process.env.INPUT },
