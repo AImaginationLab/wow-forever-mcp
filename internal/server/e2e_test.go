@@ -115,6 +115,7 @@ func wantToolError(t *testing.T, name string, res *mcp.CallToolResult, wantInMes
 var phase1Tools = []string{
 	"wow_list_auction_houses", "wow_search_items", "wow_get_item", "wow_get_recipe",
 	"wow_get_auction_prices", "wow_get_character", "wow_get_character_professions", "wow_get_character_equipment",
+	"wow_find_auction_house",
 }
 
 func TestListToolsSchemasAndAnnotations(t *testing.T) {
@@ -134,8 +135,9 @@ func TestListToolsSchemasAndAnnotations(t *testing.T) {
 			continue
 		}
 		a := tool.Annotations
+		openWorld := name != "wow_holidays" // pure date maths, no outside calls
 		if a == nil || !a.ReadOnlyHint || a.DestructiveHint == nil || *a.DestructiveHint ||
-			!a.IdempotentHint || a.OpenWorldHint == nil || !*a.OpenWorldHint {
+			!a.IdempotentHint || a.OpenWorldHint == nil || *a.OpenWorldHint != openWorld {
 			t.Errorf("%s: annotations %+v", name, a)
 		}
 		if tool.Description == "" || len(tool.Description) > 700 || tool.Title == "" {
@@ -197,7 +199,7 @@ func TestCallPhase1Tools(t *testing.T) {
 
 func TestPhase1ErrorPaths(t *testing.T) {
 	cs, _ := connect(t, 0)
-	wantToolError(t, "no house", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "wow_list_auction_houses")
+	wantToolError(t, "no house", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "run the wow-choose-house skill")
 	wantToolError(t, "unknown house", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}, "house_id": 999}), "wow_list_auction_houses")
 	wantToolError(t, "too many ids", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": seq(26), "house_id": 116}), "item_ids")
 	wantToolError(t, "zero id", call(t, cs, "wow_get_item", map[string]any{"item_id": 0}), "item_id")
@@ -222,7 +224,7 @@ func TestDefaultHouse(t *testing.T) {
 	wantOK(t, "default house", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "House 116")
 }
 
-var allTools = append(append([]string{}, phase1Tools...), phase2Tools...)
+var allTools = append(append(append([]string{}, phase1Tools...), phase2Tools...), "wow_holidays")
 
 func seq(n int) []int {
 	out := make([]int, n)

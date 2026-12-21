@@ -17,6 +17,7 @@ import (
 // Prompts mirror the shipped Agent Skills, for clients without skills support.
 
 var promptArgs = map[string][]*mcp.PromptArgument{
+	"wow-choose-house":     {optionalCharacterArg},
 	"wow-crafting-advisor": {characterArg, houseArg},
 	"wow-material-shopper": {characterArg, houseArg},
 	"wow-deal-hunter":      {houseArg},
@@ -25,7 +26,9 @@ var promptArgs = map[string][]*mcp.PromptArgument{
 
 var (
 	characterArg = &mcp.PromptArgument{Name: "character", Title: "Character", Description: "character as name-surname", Required: true}
-	houseArg     = &mcp.PromptArgument{Name: "house_id", Title: "Auction house", Description: "auction house id from wow_list_auction_houses (optional when WOW_DEFAULT_HOUSE is set)"}
+	houseArg     = &mcp.PromptArgument{Name: "house_id", Title: "Auction house", Description: "auction house id (run wow-choose-house to find it; optional when WOW_DEFAULT_HOUSE is set)"}
+
+	optionalCharacterArg = &mcp.PromptArgument{Name: "character", Title: "Character", Description: "character as name-surname (optional)"}
 )
 
 func (h *handlers) registerPrompts(s *mcp.Server, all []skills.Skill) {
@@ -56,6 +59,9 @@ func (h *handlers) promptHandler(sk skills.Skill, args []*mcp.PromptArgument) mc
 			v := strings.TrimSpace(given[a.Name])
 			switch a.Name {
 			case "character":
+				if v == "" && !a.Required {
+					continue
+				}
 				slug, err := wow.NormalizeCharacter(v)
 				if err != nil {
 					return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: err.Error()}
@@ -69,7 +75,11 @@ func (h *handlers) promptHandler(sk skills.Skill, args []*mcp.PromptArgument) mc
 				inputs = append(inputs, "house_id: "+house)
 			}
 		}
-		text := fmt.Sprintf("Follow these instructions with %s.\n\n%s", strings.Join(inputs, ", "), sk.Body)
+		text := "Follow these instructions"
+		if len(inputs) > 0 {
+			text += " with " + strings.Join(inputs, ", ")
+		}
+		text += ".\n\n" + sk.Body
 		return &mcp.GetPromptResult{
 			Description: sk.Description,
 			Messages:    []*mcp.PromptMessage{{Role: "user", Content: &mcp.TextContent{Text: text}}},
@@ -82,11 +92,11 @@ func (h *handlers) promptHouse(v string) (string, error) {
 		if h.defaultHouse != 0 {
 			return strconv.FormatInt(h.defaultHouse, 10), nil
 		}
-		return "unknown (call wow_list_auction_houses first and ask which house to use)", nil
+		return "unknown (run wow-choose-house first, or call wow_find_auction_house with the player's character)", nil
 	}
 	n, err := strconv.ParseInt(v, 10, 64)
 	if err != nil || wow.ValidateID("house_id", n) != nil {
-		return "", fmt.Errorf("house_id must be a positive auction house id; call wow_list_auction_houses to list them")
+		return "", fmt.Errorf("house_id must be a positive auction house id; run wow-choose-house or call wow_find_auction_house with the player's character")
 	}
 	return strconv.FormatInt(n, 10), nil
 }

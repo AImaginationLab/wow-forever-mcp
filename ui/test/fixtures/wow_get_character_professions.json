@@ -1,0 +1,32 @@
+{
+  "character": "testy-mctestface",
+  "professions": [
+    {
+      "kind": "primary",
+      "known_recipes": [
+        {
+          "id": 501,
+          "name": "Testcloth Tunic"
+        },
+        {
+          "id": 502,
+          "name": "Old Recipe"
+        },
+        {
+          "id": 503,
+          "name": "Mystery Brew"
+        }
+      ],
+      "max_skill_points": 300,
+      "name": "Tailoring",
+      "skill_points": 300
+    },
+    {
+      "kind": "secondary",
+      "known_recipes": [],
+      "max_skill_points": 150,
+      "name": "Cooking",
+      "skill_points": 75
+    }
+  ]
+}

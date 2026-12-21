@@ -1,0 +1,62 @@
+{
+  "character": "testy-mctestface",
+  "crafts": [
+    {
+      "cost": {
+        "copper": 302,
+        "text": "3s 2c"
+      },
+      "margin_pct": 3045.7,
+      "name": "Testcloth Tunic",
+      "product": "Placeholder Helm",
+      "product_item_id": 1003,
+      "product_listed": 2,
+      "profit": {
+        "copper": 9198,
+        "text": "91s 98c"
+      },
+      "recipe_id": 501,
+      "revenue_after_cut": {
+        "copper": 9500,
+        "text": "95s 0c"
+      }
+    },
+    {
+      "cost": {
+        "copper": 0,
+        "text": "0c"
+      },
+      "name": "Old Recipe",
+      "product": "Reagent Dust",
+      "product_item_id": 1005,
+      "product_listed": 21,
+      "profit": {
+        "copper": 13,
+        "text": "13c"
+      },
+      "recipe_id": 502,
+      "revenue_after_cut": {
+        "copper": 13,
+        "text": "13c"
+      }
+    },
+    {
+      "name": "Mystery Brew",
+      "note": "Placeholder Helm: the cheapest plan buys whole auctions: 2 units for 1 needed",
+      "product": "Bargain Ore",
+      "product_item_id": 1006,
+      "product_listed": 100,
+      "reason": "Unobtainium: Not on the auction house: bought from a vendor or gathered",
+      "recipe_id": 503,
+      "revenue_after_cut": {
+        "copper": 47500,
+        "text": "4g 75s 0c"
+      }
+    }
+  ],
+  "house_id": 116,
+  "house_label": "Blackwater · PvP",
+  "recipes_considered": 3,
+  "recipes_skipped": 0,
+  "snapshot_time": "2026-12-19T10:00:00Z"
+}

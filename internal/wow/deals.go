@@ -26,11 +26,15 @@ type Deal struct {
 	Cost            Money   `json:"cost" jsonschema:"to buy those units"`
 	RevenueAfterCut Money   `json:"revenue_after_cut" jsonschema:"relisting them at the market price, minus the 5% cut"`
 	Profit          Money   `json:"profit"`
+	Listed          int64   `json:"listed_quantity" jsonschema:"units listed in all"`
+	Quality         string  `json:"quality,omitempty"`
 }
 
 // Deals is the answer of wow_find_deals.
 type Deals struct {
 	HouseID      int64    `json:"house_id"`
+	HouseLabel   string   `json:"house_label,omitempty" jsonschema:"faction and realm type of the house"`
+	SnapshotTime string   `json:"snapshot_time,omitempty" jsonschema:"newest snapshot Last-Modified (RFC 3339)"`
 	Deals        []Deal   `json:"deals" jsonschema:"largest profit first"`
 	ItemsScanned int      `json:"items_scanned"`
 	Warning      string   `json:"warning"`
@@ -55,7 +59,7 @@ func (s *Service) FindDeals(ctx context.Context, rulesetID, houseID int64, maxRa
 		return nil, err
 	}
 	ids := m.itemIDs()
-	out := &Deals{HouseID: houseID, Deals: []Deal{}, ItemsScanned: len(ids), Warning: DealWarning, Notes: m.notes}
+	out := &Deals{HouseID: houseID, HouseLabel: HouseLabel(houseID), SnapshotTime: m.newestSnapshot(), Deals: []Deal{}, ItemsScanned: len(ids), Warning: DealWarning, Notes: m.notes}
 	for _, id := range ids {
 		book := m.book(id)
 		market, ok := book.Market()
@@ -71,7 +75,7 @@ func (s *Service) FindDeals(ctx context.Context, rulesetID, houseID int64, maxRa
 			out.Deals = append(out.Deals, Deal{
 				ItemID: id, Cheapest: NewMoney(cheapest), Market: NewMoney(market),
 				Ratio: math.Round(float64(cheapest)/float64(market)*1000) / 1000, Units: units, Auctions: auctions,
-				Cost: NewMoney(cost), RevenueAfterCut: NewMoney(revenue), Profit: NewMoney(profit),
+				Cost: NewMoney(cost), RevenueAfterCut: NewMoney(revenue), Profit: NewMoney(profit), Listed: book.Quantity(),
 			})
 		}
 	}
@@ -87,7 +91,7 @@ func (s *Service) FindDeals(ctx context.Context, rulesetID, houseID int64, maxRa
 	blank := 0
 	for i := range out.Deals {
 		if it := items[out.Deals[i].ItemID]; it.item != nil {
-			out.Deals[i].Name = it.item.Name
+			out.Deals[i].Name, out.Deals[i].Quality = it.item.Name, it.item.Quality
 		} else {
 			blank++
 		}
@@ -159,10 +163,12 @@ type Skipped struct {
 
 // VendorFlips is the answer of wow_vendor_flips.
 type VendorFlips struct {
-	HouseID int64        `json:"house_id"`
-	Flips   []VendorFlip `json:"flips" jsonschema:"largest profit per unit first"`
-	Skipped []Skipped    `json:"skipped" jsonschema:"goods with an unknown vendor or market price"`
-	Notes   []string     `json:"notes,omitempty"`
+	HouseID      int64        `json:"house_id"`
+	HouseLabel   string       `json:"house_label,omitempty" jsonschema:"faction and realm type of the house"`
+	SnapshotTime string       `json:"snapshot_time,omitempty" jsonschema:"newest snapshot Last-Modified (RFC 3339)"`
+	Flips        []VendorFlip `json:"flips" jsonschema:"largest profit per unit first"`
+	Skipped      []Skipped    `json:"skipped" jsonschema:"goods with an unknown vendor or market price"`
+	Notes        []string     `json:"notes,omitempty"`
 }
 
 // VendorFlips compares the curated vendor goods' vendor prices (item API,
@@ -183,7 +189,7 @@ func (s *Service) VendorFlips(ctx context.Context, rulesetID, houseID, minProfit
 		ids = append(ids, g.ID)
 	}
 	items, lookups := s.items(ctx, ids)
-	out := &VendorFlips{HouseID: houseID, Flips: []VendorFlip{}, Skipped: []Skipped{}, Notes: m.notes}
+	out := &VendorFlips{HouseID: houseID, HouseLabel: HouseLabel(houseID), SnapshotTime: m.newestSnapshot(), Flips: []VendorFlip{}, Skipped: []Skipped{}, Notes: m.notes}
 	if lookups.stopped != "" {
 		out.Notes = append(out.Notes, lookups.notes("vendor price lookups")...)
 	}

@@ -5,8 +5,8 @@ description: Prepare for the next WoW Forever Darkmoon Faire on one auction hous
 
 # WoW Forever Darkmoon Faire prep
 
-Needs the `wow-forever` MCP server. Input: an auction house id (from
-`wow_list_auction_houses`).
+Needs the `wow-forever` MCP server. Input: an auction house id (run `wow-choose-house`
+first if you don't know it).
 
 ## Steps
 

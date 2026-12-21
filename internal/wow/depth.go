@@ -36,7 +36,9 @@ type ListSuggestion struct {
 type Depth struct {
 	ItemID             int64           `json:"item_id"`
 	Name               string          `json:"name,omitempty"`
+	Quality            string          `json:"quality,omitempty"`
 	HouseID            int64           `json:"house_id"`
+	HouseLabel         string          `json:"house_label,omitempty" jsonschema:"faction and realm type of the house"`
 	Tiers              []DepthTier     `json:"tiers" jsonschema:"up to 10 cheapest price levels"`
 	Listed             int64           `json:"listed_quantity"`
 	Auctions           int64           `json:"auctions"`
@@ -64,10 +66,10 @@ func (s *Service) MarketDepth(ctx context.Context, rulesetID, houseID, itemID, q
 		return nil, err
 	}
 	book := m.book(itemID)
-	d := &Depth{ItemID: itemID, HouseID: houseID, Tiers: []DepthTier{}, Listed: book.Quantity(),
+	d := &Depth{ItemID: itemID, HouseID: houseID, HouseLabel: HouseLabel(houseID), Tiers: []DepthTier{}, Listed: book.Quantity(),
 		Auctions: book.Auctions(), SnapshotTime: m.snapshotTime(itemID), Notes: m.notes}
 	if it, err := s.Item(ctx, itemID); err == nil {
-		d.Name = it.Name
+		d.Name, d.Quality = it.Name, it.Quality
 	}
 	var cum int64
 	for _, t := range book.Top(maxDepthTiers) {

@@ -14,14 +14,14 @@ import (
 
 type priceRecipeIn struct {
 	RecipeID  int64 `json:"recipe_id" jsonschema:"recipe id, e.g. from wow_get_character_professions"`
-	HouseID   int64 `json:"house_id,omitempty" jsonschema:"auction house id from wow_list_auction_houses; defaults to WOW_DEFAULT_HOUSE when set"`
+	HouseID   int64 `json:"house_id,omitempty" jsonschema:"auction house id (run wow-choose-house to find it); defaults to WOW_DEFAULT_HOUSE when set"`
 	RulesetID int64 `json:"ruleset_id,omitempty" jsonschema:"ruleset id (default 1)"`
 	Crafts    int64 `json:"crafts,omitempty" jsonschema:"number of crafts, 1-200 (default 1)"`
 }
 
 type charHouseIn struct {
 	Character  string `json:"character" jsonschema:"character as name-surname"`
-	HouseID    int64  `json:"house_id,omitempty" jsonschema:"auction house id from wow_list_auction_houses; defaults to WOW_DEFAULT_HOUSE when set"`
+	HouseID    int64  `json:"house_id,omitempty" jsonschema:"auction house id (run wow-choose-house to find it); defaults to WOW_DEFAULT_HOUSE when set"`
 	RulesetID  int64  `json:"ruleset_id,omitempty" jsonschema:"ruleset id (default 1)"`
 	Limit      int    `json:"limit,omitempty" jsonschema:"how many results to return"`
 	MaxRecipes int    `json:"max_recipes,omitempty" jsonschema:"known recipes to consider, 1-200 (default 100); lowest ids first"`
@@ -29,13 +29,13 @@ type charHouseIn struct {
 
 type depthIn struct {
 	ItemID    int64 `json:"item_id" jsonschema:"item id"`
-	HouseID   int64 `json:"house_id,omitempty" jsonschema:"auction house id from wow_list_auction_houses; defaults to WOW_DEFAULT_HOUSE when set"`
+	HouseID   int64 `json:"house_id,omitempty" jsonschema:"auction house id (run wow-choose-house to find it); defaults to WOW_DEFAULT_HOUSE when set"`
 	RulesetID int64 `json:"ruleset_id,omitempty" jsonschema:"ruleset id (default 1)"`
 	Quantity  int64 `json:"quantity,omitempty" jsonschema:"optional: units to price buying, 1-100000"`
 }
 
 type dealsIn struct {
-	HouseID         int64   `json:"house_id,omitempty" jsonschema:"auction house id from wow_list_auction_houses; defaults to WOW_DEFAULT_HOUSE when set"`
+	HouseID         int64   `json:"house_id,omitempty" jsonschema:"auction house id (run wow-choose-house to find it); defaults to WOW_DEFAULT_HOUSE when set"`
 	RulesetID       int64   `json:"ruleset_id,omitempty" jsonschema:"ruleset id (default 1)"`
 	MaxRatio        float64 `json:"max_ratio,omitempty" jsonschema:"a deal is priced at most this share of the market price, 0.1-0.95 (default 0.7)"`
 	MinProfitCopper int64   `json:"min_profit_copper,omitempty" jsonschema:"smallest profit to report, in copper (default 10000 = 1g)"`
@@ -43,14 +43,14 @@ type dealsIn struct {
 }
 
 type flipsIn struct {
-	HouseID         int64 `json:"house_id,omitempty" jsonschema:"auction house id from wow_list_auction_houses; defaults to WOW_DEFAULT_HOUSE when set"`
+	HouseID         int64 `json:"house_id,omitempty" jsonschema:"auction house id (run wow-choose-house to find it); defaults to WOW_DEFAULT_HOUSE when set"`
 	RulesetID       int64 `json:"ruleset_id,omitempty" jsonschema:"ruleset id (default 1)"`
 	MinProfitCopper int64 `json:"min_profit_copper,omitempty" jsonschema:"smallest profit per unit, in copper (default 1)"`
 	Limit           int   `json:"limit,omitempty" jsonschema:"1-60 (default 25)"`
 }
 
 type faireIn struct {
-	HouseID   int64  `json:"house_id,omitempty" jsonschema:"auction house id from wow_list_auction_houses; defaults to WOW_DEFAULT_HOUSE when set"`
+	HouseID   int64  `json:"house_id,omitempty" jsonschema:"auction house id (run wow-choose-house to find it); defaults to WOW_DEFAULT_HOUSE when set"`
 	RulesetID int64  `json:"ruleset_id,omitempty" jsonschema:"ruleset id (default 1)"`
 	Today     string `json:"today,omitempty" jsonschema:"YYYY-MM-DD; defaults to the current date in UTC"`
 }
@@ -226,18 +226,26 @@ func (h *handlers) vendorFlips(ctx context.Context, in flipsIn) (*wow.VendorFlip
 		orDash(strings.Join(parts, "; "))), nil
 }
 
+// parseToday reads an optional YYYY-MM-DD date; empty means the current UTC time.
+func parseToday(s string) (time.Time, error) {
+	if s == "" {
+		return time.Now().UTC(), nil
+	}
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil || t.Year() < 2004 || t.Year() > 2100 {
+		return time.Time{}, fmt.Errorf("today must be a date as YYYY-MM-DD between 2004 and 2100 (got %q)", wow.Clean(s, 40))
+	}
+	return t, nil
+}
+
 func (h *handlers) darkmoonFaire(ctx context.Context, in faireIn) (*wow.Faire, string, error) {
 	house, err := h.house(in.HouseID)
 	if err != nil {
 		return nil, "", err
 	}
-	today := time.Now().UTC()
-	if in.Today != "" {
-		t, err := time.Parse(time.DateOnly, in.Today)
-		if err != nil || t.Year() < 2004 || t.Year() > 2100 {
-			return nil, "", fmt.Errorf("today must be a date as YYYY-MM-DD between 2004 and 2100 (got %q)", wow.Clean(in.Today, 40))
-		}
-		today = t
+	today, err := parseToday(in.Today)
+	if err != nil {
+		return nil, "", err
 	}
 	f, err := h.svc.DarkmoonFaire(ctx, ruleset(in.RulesetID), house, today)
 	if err != nil {

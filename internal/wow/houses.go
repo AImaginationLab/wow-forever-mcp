@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/AImaginationLab/wow-forever-mcp/internal/blizzard"
 )
@@ -35,6 +36,51 @@ var unofficialRealm = map[int64]string{
 	112: "reserved (empty)", 115: "reserved (empty)", 118: "reserved (empty)",
 	119: "Roleplay", 120: "Roleplay", 121: "Roleplay",
 	123: "RP-PvP", 124: "RP-PvP", 125: "RP-PvP",
+}
+
+// houseFaction is the community grouping of houses by faction, keyed by id.
+var houseFaction = map[int64]string{
+	110: "Alliance", 111: "Alliance", 112: "Alliance", 119: "Alliance", 123: "Alliance",
+	113: "Horde", 114: "Horde", 115: "Horde", 120: "Horde", 124: "Horde",
+	116: "Blackwater", 117: "Blackwater", 118: "Blackwater", 121: "Blackwater", 125: "Blackwater",
+}
+
+// HouseLabel names a house by faction and realm type, like "Horde · PvP". It
+// returns "" for unknown ids and for houses reserved as empty.
+func HouseLabel(id int64) string {
+	f, t := houseFaction[id], unofficialRealm[id]
+	if f == "" || t == "" || isReserved(id) {
+		return ""
+	}
+	return f + " · " + t
+}
+
+// isReserved reports whether the community mapping marks a house as reserved
+// (empty).
+func isReserved(id int64) bool {
+	return strings.HasPrefix(unofficialRealm[id], "reserved")
+}
+
+var realmWords = strings.NewReplacer("roleplay", "rp", "normal", "pve")
+
+// realmKey reduces a ruleset or realm type name to lowercase letters, with
+// "roleplay" as "rp" and "normal" as "pve": "Roleplay PvP", "RP-PvP" and
+// "RP PvP" all become "rppvp".
+func realmKey(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		if unicode.IsLetter(r) {
+			b.WriteRune(r)
+		}
+	}
+	return realmWords.Replace(b.String())
+}
+
+// sameRealmType reports whether a character's ruleset name and a house's
+// realm type name the same kind of realm.
+func sameRealmType(ruleset, realmType string) bool {
+	k := realmKey(ruleset)
+	return k != "" && k == realmKey(realmType)
 }
 
 const maxHouses = 100

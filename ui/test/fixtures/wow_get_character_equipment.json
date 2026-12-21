@@ -1,0 +1,48 @@
+{
+  "character": "testy-mctestface",
+  "items": [
+    {
+      "enchantments": [
+        "Enchanted: +8 Intellect"
+      ],
+      "item_id": 1003,
+      "item_level": 40,
+      "name": "Placeholder Helm",
+      "quality": "RARE",
+      "slot": "HEAD",
+      "stats": [
+        {
+          "type": "INTELLECT",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "effects": [
+        "Equip: Increases damage done by Fire spells and effects by up to 7."
+      ],
+      "item_id": 1002,
+      "item_level": 60,
+      "name": "Sample Sword of Testing",
+      "quality": "EPIC",
+      "slot": "MAIN_HAND",
+      "stats": [
+        {
+          "type": "STAMINA",
+          "value": 12
+        }
+      ]
+    },
+    {
+      "item_id": 9999,
+      "item_level": null,
+      "name": "Mystery Tabard",
+      "quality": "COMMON",
+      "slot": "TABARD",
+      "stats": []
+    }
+  ],
+  "notes": [
+    "1 of 3 item level lookups failed and were left out (first error: no item with id 9999 in WoW Forever (or the fallback classic and retail data); use wow_search_items to find ids by name)"
+  ]
+}

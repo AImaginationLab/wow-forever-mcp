@@ -1,0 +1,64 @@
+{
+  "auctions": 2,
+  "cheapest_unit_price": {
+    "copper": 10000,
+    "text": "1g 0s 0c"
+  },
+  "cost_to_buy": {
+    "avg_unit_price": {
+      "copper": 10000,
+      "text": "1g 0s 0c"
+    },
+    "bought": 3,
+    "highest_unit_price": {
+      "copper": 10000,
+      "text": "1g 0s 0c"
+    },
+    "quantity": 3,
+    "short_by": 0,
+    "total": {
+      "copper": 30000,
+      "text": "3g 0s 0c"
+    }
+  },
+  "house_id": 116,
+  "house_label": "Blackwater · PvP",
+  "item_id": 1006,
+  "listed_quantity": 100,
+  "market_unit_price": {
+    "copper": 50000,
+    "text": "5g 0s 0c"
+  },
+  "name": "Bargain Ore",
+  "quality": "COMMON",
+  "snapshot_time": "2026-12-19T10:00:00Z",
+  "suggested_list_price": {
+    "listed_at_or_below": 3,
+    "net_after_cut": {
+      "copper": 47499,
+      "text": "4g 74s 99c"
+    },
+    "unit_price": {
+      "copper": 49999,
+      "text": "4g 99s 99c"
+    }
+  },
+  "tiers": [
+    {
+      "cumulative": 3,
+      "quantity": 3,
+      "unit_price": {
+        "copper": 10000,
+        "text": "1g 0s 0c"
+      }
+    },
+    {
+      "cumulative": 100,
+      "quantity": 97,
+      "unit_price": {
+        "copper": 50000,
+        "text": "5g 0s 0c"
+      }
+    }
+  ]
+}

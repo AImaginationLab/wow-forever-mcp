@@ -88,11 +88,12 @@ type TurnInValue struct {
 
 // Faire is the answer of wow_darkmoon_faire.
 type Faire struct {
-	HouseID  int64         `json:"house_id"`
-	Schedule FaireDates    `json:"schedule"`
-	Decks    []DeckValue   `json:"decks"`
-	TurnIns  []TurnInValue `json:"turn_ins" jsonschema:"cheapest per ticket first; unknown last"`
-	Notes    []string      `json:"notes,omitempty"`
+	HouseID    int64         `json:"house_id"`
+	HouseLabel string        `json:"house_label,omitempty" jsonschema:"faction and realm type of the house"`
+	Schedule   FaireDates    `json:"schedule"`
+	Decks      []DeckValue   `json:"decks"`
+	TurnIns    []TurnInValue `json:"turn_ins" jsonschema:"cheapest per ticket first; unknown last"`
+	Notes      []string      `json:"notes,omitempty"`
 }
 
 // deckVerdict is the honest call for a deck; nil means unknown.
@@ -117,7 +118,7 @@ func (s *Service) DarkmoonFaire(ctx context.Context, rulesetID, houseID int64, t
 	if err != nil {
 		return nil, err
 	}
-	out := &Faire{HouseID: houseID, Schedule: FaireSchedule(today), Decks: []DeckValue{}, TurnIns: []TurnInValue{}, Notes: m.notes}
+	out := &Faire{HouseID: houseID, HouseLabel: HouseLabel(houseID), Schedule: FaireSchedule(today), Decks: []DeckValue{}, TurnIns: []TurnInValue{}, Notes: m.notes}
 	for _, d := range s.faire.Decks {
 		v := DeckValue{DeckID: d.ID, Name: d.Name, Trinket: d.Trinket}
 		var cards int64

@@ -1,0 +1,257 @@
+/* Host CSS variables win; the fallbacks follow the theme. Quality colours
+   are darker on a light background and lighter on a dark one so they stay
+   readable (at least 4.5:1). */
+:root {
+  --fallback-text: #1f1f1f;
+  --fallback-text-2: #5f6368;
+  --fallback-border: #e0e0e0;
+  --fallback-hover: rgba(128, 128, 128, 0.1);
+  --fallback-danger: #b3261e;
+  --fallback-warning: #8a5a00;
+  --fallback-bar: #3b6fd4;
+  --q-poor: #6b6b6b;
+  --q-uncommon: #178000;
+  --q-rare: #0070dd;
+  --q-epic: #a335ee;
+  --q-legendary: #ad5700;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fallback-text: #e8eaed;
+    --fallback-text-2: #9aa0a6;
+    --fallback-border: #3c4043;
+    --fallback-danger: #f28b82;
+    --fallback-warning: #fdd663;
+    --fallback-bar: #8ab4f8;
+    --q-poor: #9d9d9d;
+    --q-uncommon: #1eff00;
+  --q-rare: #4a9eff;
+  --q-epic: #bf7ff7;
+    --q-legendary: #ff8000;
+  }
+}
+:root[data-theme="dark"] {
+  --fallback-text: #e8eaed;
+  --fallback-text-2: #9aa0a6;
+  --fallback-border: #3c4043;
+  --fallback-danger: #f28b82;
+  --fallback-warning: #fdd663;
+  --fallback-bar: #8ab4f8;
+  --q-poor: #9d9d9d;
+  --q-uncommon: #1eff00;
+  --q-rare: #4a9eff;
+  --q-epic: #bf7ff7;
+  --q-legendary: #ff8000;
+}
+:root[data-theme="light"] {
+  --fallback-text: #1f1f1f;
+  --fallback-text-2: #5f6368;
+  --fallback-border: #e0e0e0;
+  --fallback-danger: #b3261e;
+  --fallback-warning: #8a5a00;
+  --fallback-bar: #3b6fd4;
+  --q-poor: #6b6b6b;
+  --q-uncommon: #178000;
+  --q-rare: #0070dd;
+  --q-epic: #a335ee;
+  --q-legendary: #ad5700;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 12px;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: var(--font-text-sm-size, 14px);
+  color: var(--color-text-primary, var(--fallback-text));
+  background: var(--color-background-primary, transparent);
+}
+h1,
+h2,
+h3 {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+h1 {
+  font-size: var(--font-heading-sm-size, 16px);
+}
+p {
+  margin: 0 0 8px;
+}
+.status,
+.empty,
+.muted,
+.note,
+.small {
+  color: var(--color-text-secondary, var(--fallback-text-2));
+}
+.small {
+  font-size: var(--font-text-xs-size, 12px);
+}
+.error,
+.small.error {
+  color: var(--color-text-danger, var(--fallback-danger));
+}
+.warning {
+  color: var(--color-text-warning, var(--fallback-warning));
+}
+
+.panel-head {
+  margin-bottom: 8px;
+}
+.panel-head h1 {
+  margin-bottom: 2px;
+}
+.panel-head .sub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--color-text-secondary, var(--fallback-text-2));
+}
+.panel-foot {
+  margin-top: 10px;
+  font-size: var(--font-text-xs-size, 12px);
+}
+
+/* Number cells size to their content and are never cut. Text cells share
+   the rest, the name column most of it, and cut long text with an ellipsis
+   (the full text is in a title). */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+/* A narrow host scrolls the table sideways instead of cutting it short. */
+.table-scroll {
+  overflow-x: auto;
+}
+.table-scroll > table:has(th:nth-child(5)) {
+  min-width: 32rem;
+}
+th,
+td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border-secondary, var(--fallback-border));
+}
+th:not(.num),
+td:not(.num) {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+th:not(.num) {
+  width: 20%;
+}
+th.wide {
+  width: 38%;
+}
+th.num,
+td.num {
+  width: 1%;
+  white-space: nowrap;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  color: var(--color-text-secondary, var(--fallback-text-2));
+  font-weight: 600;
+}
+th button {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+th button:focus-visible {
+  outline: 2px solid var(--color-ring-primary, var(--fallback-bar));
+  outline-offset: 2px;
+}
+th[aria-sort="ascending"] button::after {
+  content: " ▲";
+}
+th[aria-sort="descending"] button::after {
+  content: " ▼";
+}
+.name-cell .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name-cell .small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+tr.clickable {
+  cursor: pointer;
+}
+tr.clickable:hover,
+tr.clickable[aria-expanded="true"] {
+  background: var(--color-background-secondary, var(--fallback-hover));
+}
+tr.clickable:focus-visible {
+  outline: 2px solid var(--color-ring-primary, var(--fallback-bar));
+  outline-offset: -2px;
+}
+tr.drawer > td {
+  white-space: normal;
+  padding: 8px 8px 12px 24px;
+  background: var(--color-background-secondary, var(--fallback-hover));
+}
+
+.depth p {
+  margin: 6px 0 0;
+}
+.ladder {
+  display: grid;
+  grid-template-columns: max-content minmax(60px, 1fr) max-content max-content;
+  gap: 2px 10px;
+  align-items: center;
+}
+.ladder-head,
+.tier {
+  display: contents;
+}
+.ladder-head span {
+  color: var(--color-text-secondary, var(--fallback-text-2));
+  font-size: var(--font-text-xs-size, 12px);
+}
+.track {
+  height: 10px;
+}
+.bar {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--color-text-info, var(--fallback-bar));
+}
+
+.q-poor {
+  color: var(--q-poor);
+}
+.q-common {
+  color: inherit;
+}
+.q-uncommon {
+  color: var(--q-uncommon);
+}
+.q-rare {
+  color: var(--q-rare);
+}
+.q-epic {
+  color: var(--q-epic);
+}
+.q-legendary {
+  color: var(--q-legendary);
+}

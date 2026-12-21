@@ -13,18 +13,23 @@ read-only access to WoW Forever data from Blizzard's Battle.net API.
   registers `server/discover`, validates tool input against `inputSchema`,
   validates output against `outputSchema`, and fills `structuredContent`.
 - **Go:** 1.26 or newer (`go.mod`); CI tests on `oldstable` and `stable`.
+- **MCP Apps:** extension `io.modelcontextprotocol/ui`, stable spec
+  **2026-01-26**. Panels use `@modelcontextprotocol/ext-apps` **2.2.0**.
+- **Node:** 26.15.1, pinned in `.nvmrc`, only to build the panels.
 
 ## Tools
 
 All tools are read-only, prefixed `wow_`, and carry the annotations
 `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`,
-`openWorldHint: true`. Each has an `inputSchema` with bounds, an inferred
+`openWorldHint: true` (`false` for `wow_holidays`, which makes no outside
+calls). Each has an `inputSchema` with bounds, an inferred
 `outputSchema`, `structuredContent`, and text content (a short summary plus
 the serialized JSON).
 
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `wow_list_auction_houses` | `ruleset_id` (default 1) | house id, name, faction, unofficial realm type |
+| `wow_find_auction_house` | `character` | faction, ruleset, house and neutral house (or candidates), a `WOW_DEFAULT_HOUSE` hint |
 | `wow_search_items` | `query`, `limit` (1-25, default 10) | id, name, quality, item level, class |
 | `wow_get_item` | `item_id` | item details, stats, vendor prices |
 | `wow_get_recipe` | `recipe_id` | reagents, crafted item, crafted quantity |
@@ -39,13 +44,22 @@ the serialized JSON).
 | `wow_vendor_flips` | `house_id`, `min_profit_copper`, `limit` | vendor goods that resell for a profit |
 | `wow_darkmoon_faire` | `house_id`, `today` | Faire dates, deck verdicts, cost per ticket |
 | `wow_profession_materials` | `character`, `house_id`, `max_recipes`, `limit` | a character's reagents, prices, deals |
+| `wow_holidays` | `today`, `days` (1-400, default 90), `house_id` (echoed) | events on now or starting within `days`: dates, status, days left or until start, confirmed |
 
-Four workflows (`wow-crafting-advisor`, `wow-material-shopper`,
-`wow-deal-hunter`, `wow-faire-prep`) ship as Agent Skills in `skills/`, are
-served over the official **Skills extension** (`io.modelcontextprotocol/skills`,
+Five workflows (`wow-choose-house`, `wow-crafting-advisor`,
+`wow-material-shopper`, `wow-deal-hunter`, `wow-faire-prep`) ship as Agent
+Skills in `skills/`, are served over the official **Skills extension**
+(`io.modelcontextprotocol/skills`,
 [SEP-2640](https://modelcontextprotocol.io/seps/2640-skills-extension), Final;
 spec in `modelcontextprotocol/ext-skills`), and are mirrored as MCP prompts with
 `house_id` completion.
+
+Eleven tools link to one of five panels through `_meta.ui.resourceUri`
+(`ui.ToolPanels`): `ui://wow-forever/market` (deals, flips, crafts,
+materials), `depth`, `character` (the three character tools and the house
+finder), `holidays` and `faire`. Each panel is a resource of type
+`text/html;profile=mcp-app` whose `_meta.ui` has an empty `csp` and
+`prefersBorder: true`.
 
 ## Layout
 
@@ -60,6 +74,10 @@ spec in `modelcontextprotocol/ext-skills`), and are mirrored as MCP prompts with
 - `internal/wow`: typed endpoints, namespace fallback, auction streaming and
   price maths, input validation, text sanitising.
 - `internal/server`: MCP tool definitions, schemas, summaries.
+- `internal/ui`: embeds the built panels (`panels/*.html`), serves them as
+  resources, and maps tools to panels.
+- `ui`: the panels' TypeScript source (`src/panels/<name>`, shared code in
+  `src/shared`), tests, a local preview host (`dev`) and the build script.
 - `internal/blizzardtest`: a fake Blizzard API (TLS) with synthetic data, for tests only.
 - `skills`: the Agent Skills (`<name>/SKILL.md`) and a package embedding them.
 
@@ -102,11 +120,28 @@ spec in `modelcontextprotocol/ext-skills`), and are mirrored as MCP prompts with
 - **Untrusted text.** Names, guilds and item text come from players and the
   game. Control and format characters (including newlines and bidi overrides)
   are removed, lengths are capped, and text is returned only as data fields.
-- **Supply chain.** Direct dependencies: the MCP Go SDK and
+- **Panels.** No network: the resource CSP allows no outside domains, panels
+  don't call `fetch`, and the build leaves out Vite's preload polyfill, which
+  contains one. Each panel also carries a meta CSP that blocks connections,
+  frames, workers, objects, `<base>` and form posts, so this holds when a host
+  sends no policy. Game and player text reaches the page only as text nodes. A
+  test fails on HTML parsers and setters (`innerHTML`, `DOMParser`,
+  `insertAdjacentHTML`, `srcdoc` and similar), string-to-code calls (`eval`,
+  `Function`, timers), `setAttribute` with a name other than `aria-*`, `role`,
+  `type` or `data-*`, assignments to `href`, `src` and `cssText`, `javascript:`
+  URLs, element tags that are not string literals, and network or navigation
+  calls, anywhere in `ui/src`. A Go test checks the built panels for network
+  calls and HTML sinks and for the meta tag. Panels call only this server's
+  read-only tools, through the host (ruling 40).
+- **Supply chain.** Direct Go dependencies: the MCP Go SDK and
   `github.com/google/jsonschema-go` (see rulings). `go.sum` is committed. CI
   runs `gofmt`, `go vet`, `go test -race` and `govulncheck` with
   `contents: read` and actions pinned to commit SHAs; Dependabot watches Go
-  modules and actions weekly.
+  modules and actions weekly. The panels' npm packages are pinned to exact
+  versions with a committed `package-lock.json`. CI installs them with
+  `npm ci --ignore-scripts`, so no install scripts run, then runs
+  `npm audit --audit-level=high`, the type check, the tests and the build;
+  Dependabot watches `ui/` weekly with a 7-day cooldown.
 
 ## Rulings
 
@@ -129,8 +164,9 @@ Decisions made without the owner, each with its cost if wrong.
    summary; the spec says structured results SHOULD also be serialized as text.
    *Cost:* some duplicated tokens for clients that read both.
 5. **Capabilities are listed explicitly**: `tools`, `prompts`, `resources`
-   (the skill files), `completions` (house ids) and `extensions`
-   (`io.modelcontextprotocol/skills`). The SDK's default would also add
+   (the skill files and panels), `completions` (house ids) and `extensions`
+   (`io.modelcontextprotocol/skills`, and `io.modelcontextprotocol/ui` with
+   the panel MIME type). The SDK's default would also add
    `logging`, which 2026-07-28 deprecates. *Cost:* clients cannot raise the log
    level over MCP; use `WOW_LOG_LEVEL`.
 6. **Locale fixed to `en_US`.** *Cost:* other languages are not available.
@@ -244,3 +280,62 @@ Decisions made without the owner, each with its cost if wrong.
     handler middleware (ruling 28); `main` makes the stderr logger the slog
     default so packages without a logger log there. *Cost:* less detail when
     debugging a panic.
+
+### MCP Apps rulings (panels and the house finder)
+
+33. **Panels use the official ext-apps library and plain TypeScript, no
+    React.** *Cost:* a Node toolchain and npm dependencies in a Go repo;
+    tables and tabs are hand-built.
+34. **One self-contained HTML file per panel** (five), with the shared code
+    and the library inlined by `vite-plugin-singlefile`. *Cost:* the library
+    is repeated in each file, so the binary is bigger.
+35. **Built panels are committed**, so `go install` needs no Node. CI
+    rebuilds them and fails on any difference, and the build fails when a
+    panel is over 512 KiB. *Cost:* generated files in diffs.
+36. **Tools carry `_meta.ui.resourceUri` for every client**, not only those
+    that declare the UI extension: tools are registered before `initialize`,
+    the server is stateless, and hosts without MCP Apps ignore unknown
+    `_meta` and get the same text. *Cost:* a few bytes of metadata for
+    clients without panels.
+37. **Panels render only the `structuredContent` the server already
+    returns; text answers are unchanged.** *Cost:* hosts that show panels
+    still send the JSON text to the model.
+38. **Fields added for panels** (`house_label` and `snapshot_time` on trader
+    results, `listed_quantity` and `quality` on deals, `quality` on market
+    depth, `product_item_id` on crafts) come from data already fetched;
+    nothing is removed or renamed and no Blizzard request is added. *Cost:*
+    slightly larger results.
+39. **No network or images in panels.** *Cost:* no item icons.
+40. **Panels call tools only on clicks**, plus one automatic
+    `wow_get_character` call when the Character panel opens from a
+    non-profile result and needs its header; nothing runs on a timer. Failed
+    calls are not cached and retry on the next click. *Cost:* data is not
+    refreshed on its own.
+41. **The Character panel opened with the profile shows no tab** until one is
+    chosen, rather than making a second automatic call. *Cost:* one more click.
+42. **Calendar dates (YYYY-MM-DD) are shown as UTC calendar dates**, so they
+    don't shift with the viewer's time zone. *Cost:* none known.
+43. **The Holidays panel offers the Faire plan only on the current or next
+    Faire**, because `wow_darkmoon_faire` plans only that one. *Cost:* no plan
+    for later Faires.
+44. **Holidays come from a hand-kept list** (`internal/wow/data/holidays.json`)
+    with unconfirmed dates marked; Faires keep their computed estimate label
+    and are not marked confirmed. *Cost:* the list needs updating each year.
+45. **The house finder uses the unofficial realm-type mapping**, says so, and
+    also offers the neutral Blackwater house of the same realm type; with no
+    match it lists candidates instead of guessing. Ruleset and realm-type
+    names are compared as letters only, with "Roleplay" as "RP" and "Normal"
+    as "PvE", so "Roleplay PvP" matches "RP-PvP". It takes no `ruleset_id`,
+    since every house is under ruleset 1. *Cost:* wrong where the community
+    mapping is wrong.
+46. **The house choice lives in the chat or in `WOW_DEFAULT_HOUSE`** (ruling
+    16). The instructions name the default house when one is set, and
+    otherwise point to `wow-choose-house`. *Cost:* each new chat chooses again
+    unless the variable is set.
+47. **Dependabot npm updates are rebuilt and committed by hand**; a workflow
+    that commits the rebuilt panels would need write access in CI. *Cost:* one
+    manual step per update.
+48. **Panels were checked by hand**: the Market panel in Claude Desktop, and
+    all five panels in the local preview host (`ui/dev`). Terminal clients
+    such as Claude Code show text. *Cost:* the other four panels have not been
+    seen in Claude Desktop, and other MCP Apps hosts are untested.

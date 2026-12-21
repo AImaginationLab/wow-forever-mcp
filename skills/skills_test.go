@@ -10,7 +10,7 @@ func TestAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"wow-crafting-advisor", "wow-deal-hunter", "wow-faire-prep", "wow-material-shopper"}
+	want := []string{"wow-choose-house", "wow-crafting-advisor", "wow-deal-hunter", "wow-faire-prep", "wow-material-shopper"}
 	if len(all) != len(want) {
 		t.Fatalf("got %d skills", len(all))
 	}

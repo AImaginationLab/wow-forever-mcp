@@ -1,0 +1,76 @@
+{
+  "character": "testy-mctestface",
+  "house_id": 116,
+  "house_label": "Blackwater · PvP",
+  "materials": [
+    {
+      "cheapest_unit_price": {
+        "copper": 2,
+        "text": "2c"
+      },
+      "deal": true,
+      "deal_units": 1,
+      "item_id": 1005,
+      "listed_quantity": 21,
+      "market_unit_price": {
+        "copper": 7,
+        "text": "7c"
+      },
+      "name": "Reagent Dust",
+      "recipes": [
+        "Testcloth Tunic"
+      ],
+      "used_by_recipes": 1
+    },
+    {
+      "cheapest_unit_price": {
+        "copper": 100,
+        "text": "1s 0c"
+      },
+      "deal": false,
+      "item_id": 1001,
+      "listed_quantity": 18,
+      "market_unit_price": {
+        "copper": 100,
+        "text": "1s 0c"
+      },
+      "name": "Testcloth Bolt",
+      "recipes": [
+        "Testcloth Tunic",
+        "Mystery Brew"
+      ],
+      "used_by_recipes": 2
+    },
+    {
+      "cheapest_unit_price": {
+        "copper": 10000,
+        "text": "1g 0s 0c"
+      },
+      "deal": false,
+      "item_id": 1003,
+      "listed_quantity": 2,
+      "market_unit_price": {
+        "copper": 10000,
+        "text": "1g 0s 0c"
+      },
+      "name": "Placeholder Helm",
+      "recipes": [
+        "Mystery Brew"
+      ],
+      "used_by_recipes": 1
+    },
+    {
+      "deal": false,
+      "item_id": 4242,
+      "listed_quantity": 0,
+      "name": "Unobtainium",
+      "recipes": [
+        "Mystery Brew"
+      ],
+      "used_by_recipes": 1
+    }
+  ],
+  "recipes_considered": 3,
+  "recipes_skipped": 0,
+  "snapshot_time": "2026-12-19T10:00:00Z"
+}

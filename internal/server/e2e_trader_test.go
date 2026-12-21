@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"flag"
+	"os"
 	"strings"
 	"testing"
 
@@ -75,7 +77,7 @@ func TestCallTraderTools(t *testing.T) {
 func TestTraderErrorPaths(t *testing.T) {
 	cs, _ := connect(t, 0)
 	c := blizzardtest.Character
-	wantToolError(t, "no house", call(t, cs, "wow_find_deals", nil), "wow_list_auction_houses")
+	wantToolError(t, "no house", call(t, cs, "wow_find_deals", nil), "run the wow-choose-house skill")
 	wantToolError(t, "crafts 0", call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 501, "house_id": 116, "crafts": 0}), "crafts")
 	wantToolError(t, "crafts 201", call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 501, "house_id": 116, "crafts": 201}), "crafts")
 	wantToolError(t, "bad character", call(t, cs, "wow_character_crafts", map[string]any{"character": "x", "house_id": 116}), "character")
@@ -98,7 +100,7 @@ func TestPrompts(t *testing.T) {
 	for _, p := range list.Prompts {
 		names = append(names, p.Name)
 	}
-	if strings.Join(names, ",") != "wow-crafting-advisor,wow-deal-hunter,wow-faire-prep,wow-material-shopper" {
+	if strings.Join(names, ",") != "wow-choose-house,wow-crafting-advisor,wow-deal-hunter,wow-faire-prep,wow-material-shopper" {
 		t.Errorf("prompts: %v", names)
 	}
 	got, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-crafting-advisor",
@@ -112,12 +114,50 @@ func TestPrompts(t *testing.T) {
 			t.Errorf("prompt text lacks %q", want)
 		}
 	}
-	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter", Arguments: map[string]string{"house_id": "abc"}}); err == nil {
-		t.Error("bad house_id accepted")
+	bare, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-choose-house"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bt := bare.Messages[0].Content.(*mcp.TextContent).Text; !strings.HasPrefix(bt, "Follow these instructions.\n\n# ") || strings.Contains(bt, "with .") {
+		t.Errorf("wow-choose-house without arguments: %q", bt[:min(len(bt), 80)])
+	}
+	withChar, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-choose-house", Arguments: map[string]string{"character": "Testy-Mctestface"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ct := withChar.Messages[0].Content.(*mcp.TextContent).Text; !strings.Contains(ct, "Follow these instructions with character: testy-mctestface.") {
+		t.Errorf("wow-choose-house with a character: %q", ct[:min(len(ct), 80)])
+	}
+	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-choose-house", Arguments: map[string]string{"character": "no"}}); err == nil {
+		t.Error("bad optional character accepted")
+	}
+	noHouse, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nt := noHouse.Messages[0].Content.(*mcp.TextContent).Text; !strings.Contains(nt, "house_id: unknown (run wow-choose-house first, or call wow_find_auction_house with the player's character)") {
+		t.Errorf("wow-deal-hunter without a house: %q", nt[:min(len(nt), 160)])
+	}
+	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter", Arguments: map[string]string{"house_id": "abc"}}); err == nil || !strings.Contains(err.Error(), "wow-choose-house") {
+		t.Errorf("bad house_id: %v", err)
 	}
 	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-material-shopper", Arguments: map[string]string{"character": "no"}}); err == nil {
 		t.Error("bad character accepted")
 	}
+}
+
+func TestFindAuctionHouseTool(t *testing.T) {
+	cs, _ := connect(t, 0)
+	res := call(t, cs, "wow_find_auction_house", map[string]any{"character": blizzardtest.Character})
+	wantOK(t, "find house", res, "Testy-Mctestface (Alliance, PvP): Alliance Auction House 110 (best guess from the community mapping). Neutral: Blackwater Auction House 116.")
+	var m wow.HouseMatch
+	structured(t, res, &m)
+	if m.House == nil || m.House.ID != 110 || m.KeepIt == "" {
+		t.Errorf("match: %+v", m)
+	}
+	res = call(t, cs, "wow_find_auction_house", map[string]any{"character": "nomatch-tester"})
+	wantOK(t, "find house, no match", res, "Nomatch-Tester (Horde, Hardcore): no auction house is mapped to this ruleset; candidates: 114 Horde Auction House")
+	wantToolError(t, "bad character", call(t, cs, "wow_find_auction_house", map[string]any{"character": "x"}), "character")
 }
 
 func TestHouseCompletion(t *testing.T) {
@@ -159,7 +199,7 @@ func TestSkillsExtension(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Skills) != 4 || list.ResultType != "complete" || list.TTLMs <= 0 || list.CacheScope != "public" {
+	if len(list.Skills) != 5 || list.ResultType != "complete" || list.TTLMs <= 0 || list.CacheScope != "public" {
 		t.Fatalf("skills/list: %+v", list)
 	}
 	for _, e := range list.Skills {
@@ -215,7 +255,126 @@ func TestLegacyInitializeClient(t *testing.T) {
 	}
 	wantOK(t, "legacy prices", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "House 116")
 	list, err := mcp.CallCustomMethod[*skillsListParams, *skillsListResult](ctx, cs, "skills/list", &skillsListParams{})
-	if err != nil || len(list.Skills) != 4 {
+	if err != nil || len(list.Skills) != 5 {
 		t.Errorf("skills/list on a legacy session: %v", err)
+	}
+}
+
+var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/summaries.golden")
+
+// goldenCalls is one call per tool; the summaries must not change when
+// fields are added to the structured results.
+var goldenCalls = map[string]map[string]any{
+	"wow_list_auction_houses":       nil,
+	"wow_search_items":              {"query": "testcloth", "limit": 5},
+	"wow_get_item":                  {"item_id": 1001},
+	"wow_get_recipe":                {"recipe_id": 501},
+	"wow_get_auction_prices":        {"item_ids": []int{1001, 1002, 4242}},
+	"wow_get_character":             {"character": blizzardtest.Character},
+	"wow_get_character_professions": {"character": blizzardtest.Character},
+	"wow_get_character_equipment":   {"character": blizzardtest.Character},
+	"wow_find_auction_house":        {"character": blizzardtest.Character},
+	"wow_price_recipe":              {"recipe_id": 501},
+	"wow_character_crafts":          {"character": blizzardtest.Character},
+	"wow_market_depth":              {"item_id": 1001, "quantity": 15},
+	"wow_find_deals":                {"min_profit_copper": 0},
+	"wow_vendor_flips":              {"limit": 5},
+	"wow_darkmoon_faire":            {"today": "2026-12-20"},
+	"wow_profession_materials":      {"character": blizzardtest.Character},
+	"wow_holidays":                  {"today": "2026-12-21"},
+}
+
+func TestSummariesUnchanged(t *testing.T) {
+	cs, _ := connect(t, blizzardtest.House)
+	var b strings.Builder
+	for _, name := range allTools {
+		args, ok := goldenCalls[name]
+		if !ok {
+			t.Fatalf("no golden call for tool %s", name)
+		}
+		res := call(t, cs, name, args)
+		if res.IsError || len(res.Content) == 0 {
+			t.Fatalf("%s: %s", name, text(res))
+		}
+		tc, ok := res.Content[0].(*mcp.TextContent)
+		if !ok {
+			t.Fatalf("%s: first content is not text", name)
+		}
+		b.WriteString(name + "\t" + strings.ReplaceAll(tc.Text, "\n", "\\n") + "\n")
+	}
+	const path = "testdata/summaries.golden"
+	if *updateGolden {
+		if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(want) != b.String() {
+		t.Errorf("summaries changed.\nwant:\n%s\ngot:\n%s", want, b.String())
+	}
+}
+
+// panelFieldsRequests is the fake server's request count after the calls in
+// TestPanelFields. It was measured before the panel fields existed: the
+// fields add no Blizzard requests.
+const panelFieldsRequests = 174
+
+func TestPanelFields(t *testing.T) {
+	cs, fake := connect(t, blizzardtest.House)
+	c := blizzardtest.Character
+	const label = "Blackwater · PvP"
+
+	var deals wow.Deals
+	structured(t, call(t, cs, "wow_find_deals", map[string]any{"min_profit_copper": 0}), &deals)
+	var flips wow.VendorFlips
+	structured(t, call(t, cs, "wow_vendor_flips", map[string]any{"limit": 5}), &flips)
+	var crafts wow.Crafts
+	structured(t, call(t, cs, "wow_character_crafts", map[string]any{"character": c}), &crafts)
+	var mats wow.Materials
+	structured(t, call(t, cs, "wow_profession_materials", map[string]any{"character": c}), &mats)
+	var depth wow.Depth
+	structured(t, call(t, cs, "wow_market_depth", map[string]any{"item_id": 1001}), &depth)
+	var faire wow.Faire
+	structured(t, call(t, cs, "wow_darkmoon_faire", map[string]any{"today": "2026-12-20"}), &faire)
+	t.Logf("requests: %d", fake.Total())
+
+	for name, got := range map[string]string{
+		"deals": deals.HouseLabel, "flips": flips.HouseLabel, "crafts": crafts.HouseLabel,
+		"materials": mats.HouseLabel, "depth": depth.HouseLabel, "faire": faire.HouseLabel,
+	} {
+		if got != label {
+			t.Errorf("%s house_label = %q, want %q", name, got, label)
+		}
+	}
+	for name, got := range map[string]string{
+		"deals": deals.SnapshotTime, "flips": flips.SnapshotTime, "crafts": crafts.SnapshotTime, "materials": mats.SnapshotTime,
+	} {
+		if got == "" {
+			t.Errorf("%s snapshot_time is empty", name)
+		}
+	}
+	if len(deals.Deals) == 0 {
+		t.Fatal("no deals")
+	}
+	wantQuality := map[int64]string{1006: "COMMON", 1005: "UNCOMMON"}
+	for _, d := range deals.Deals {
+		if d.Listed < d.Units {
+			t.Errorf("deal %d: listed_quantity %d < units %d", d.ItemID, d.Listed, d.Units)
+		}
+		if d.Quality != wantQuality[d.ItemID] {
+			t.Errorf("deal %d: quality %q, want %q", d.ItemID, d.Quality, wantQuality[d.ItemID])
+		}
+	}
+	if depth.Quality != "COMMON" {
+		t.Errorf("depth quality = %q, want COMMON", depth.Quality)
+	}
+	if len(crafts.Crafts) == 0 || crafts.Crafts[0].ProductItemID <= 0 {
+		t.Errorf("first craft lacks product_item_id: %+v", crafts.Crafts)
+	}
+	if got := fake.Total(); got != panelFieldsRequests {
+		t.Errorf("requests = %d, want %d (the fields must add none)", got, panelFieldsRequests)
 	}
 }

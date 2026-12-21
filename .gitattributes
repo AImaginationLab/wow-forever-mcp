@@ -1,0 +1,3 @@
+# Built and lock files: marked generated for GitHub, diffs still shown.
+internal/ui/panels/*.html linguist-generated=true
+ui/package-lock.json linguist-generated=true
