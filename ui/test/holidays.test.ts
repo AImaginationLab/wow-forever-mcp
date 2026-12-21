@@ -105,15 +105,15 @@ describe("renderHolidays: Faire plan", () => {
     expect(row.textContent).toContain("Jan 4 – Jan 10");
   });
 
-  it("shows the ask-Claude text and no button without a house_id", () => {
+  it("shows the choose-a-house text and no button without a house_id", () => {
     const { house_id: _house, ...noHouse } = holidays;
     const n = mount(noHouse);
     expect(planButtons(n)).toHaveLength(0);
-    expect(n.textContent?.split("Ask Claude to choose your auction house to see the Faire plan.")).toHaveLength(2);
+    expect(n.textContent?.split("Choose your auction house in the chat to see the Faire plan.")).toHaveLength(2);
     const faires = events(section(n, "Coming up")).filter((e) => e.textContent?.includes("Darkmoon Faire"));
-    expect(faires[0]?.textContent).toContain("Ask Claude");
-    expect(faires[1]?.textContent).not.toContain("Ask Claude");
-    expect(events(section(n, "On now"))[0]?.textContent).not.toContain("Ask Claude");
+    expect(faires[0]?.textContent).toContain("Choose your auction house");
+    expect(faires[1]?.textContent).not.toContain("Choose your auction house");
+    expect(events(section(n, "On now"))[0]?.textContent).not.toContain("Choose your auction house");
   });
 
   it("calls wow_darkmoon_faire once and renders the plan under the row", async () => {

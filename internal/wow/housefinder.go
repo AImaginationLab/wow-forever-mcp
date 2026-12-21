@@ -60,6 +60,6 @@ func (s *Service) FindAuctionHouse(ctx context.Context, character string) (*Hous
 			break
 		}
 	}
-	m.KeepIt = fmt.Sprintf("Set WOW_DEFAULT_HOUSE=%d to use this house every time.", m.House.ID)
+	m.KeepIt = fmt.Sprintf("WOW_DEFAULT_HOUSE=%d makes this the default house.", m.House.ID)
 	return m, nil
 }

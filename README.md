@@ -137,7 +137,7 @@ Apps that support MCP Apps, like Claude Desktop and VS Code, also show some answ
 - A character card with gear, professions and auction house tabs.
 - Holidays on now or coming up, and the Darkmoon Faire's decks and prize tickets.
 
-Other apps get the same answers as text. The panels are built into the server and load nothing from the internet.
+Other apps get the same answers as text. The panels are built into the server and load nothing from the internet themselves; fonts and styles a host supplies are the host's.
 
 ## Running the skills
 

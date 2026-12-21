@@ -27,7 +27,7 @@ func TestFindAuctionHouse(t *testing.T) {
 	if m.Note != HousesNote {
 		t.Errorf("note: %q", m.Note)
 	}
-	if m.KeepIt != "Set WOW_DEFAULT_HOUSE=110 to use this house every time." {
+	if m.KeepIt != "WOW_DEFAULT_HOUSE=110 makes this the default house." {
 		t.Errorf("keep_it: %q", m.KeepIt)
 	}
 	if m.Faction != "Alliance" || m.Ruleset != "PvP" || m.Character != "testy-mctestface" || m.Name != "Testy-Mctestface" {

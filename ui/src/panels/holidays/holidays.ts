@@ -6,7 +6,7 @@ import { renderFaire } from "../../shared/faire";
 import { notesFooter } from "../../shared/notes";
 import type { PanelContext } from "../../shared/panel";
 
-const ASK = "Ask Claude to choose your auction house to see the Faire plan.";
+const ASK = "Choose your auction house in the chat to see the Faire plan.";
 
 const isFaire = (e: Row): boolean => str(e.id) === "darkmoon-faire";
 

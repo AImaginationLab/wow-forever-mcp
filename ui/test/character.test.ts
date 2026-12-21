@@ -151,7 +151,7 @@ describe("renderCharacter: tabs", () => {
     expect(text).toContain("Alliance · PvP");
     expect(text).toContain("Blackwater Auction House");
     expect(text).toContain("Blackwater · PvP");
-    expect(text).toContain("Set WOW_DEFAULT_HOUSE=110");
+    expect(text).toContain("WOW_DEFAULT_HOUSE=110 makes this the default house.");
     expect(text).toContain("unofficial community mapping");
   });
 
