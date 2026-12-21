@@ -101,15 +101,18 @@ func New(opts Options) *mcp.Server {
 
 func ptr[T any](v T) *T { return &v }
 
+// offline lists the tools that make no outside calls.
+var offline = map[string]bool{"wow_holidays": true}
+
 // annotations are shared by every tool: read-only, safe to repeat, and
-// talking to an external API.
-func annotations(title string) *mcp.ToolAnnotations {
+// talking to an external API unless the tool is offline.
+func annotations(name, title string) *mcp.ToolAnnotations {
 	return &mcp.ToolAnnotations{
 		Title:           title,
 		ReadOnlyHint:    true,
 		DestructiveHint: ptr(false),
 		IdempotentHint:  true,
-		OpenWorldHint:   ptr(true),
+		OpenWorldHint:   ptr(!offline[name]),
 	}
 }
 
@@ -128,7 +131,7 @@ func addTool[In any, Out any](s *mcp.Server, log *slog.Logger, name, title, desc
 	if tune != nil {
 		tune(in)
 	}
-	tool := &mcp.Tool{Name: name, Title: title, Description: desc, InputSchema: in, Annotations: annotations(title), Meta: ui.ToolMeta(name)}
+	tool := &mcp.Tool{Name: name, Title: title, Description: desc, InputSchema: in, Annotations: annotations(name, title), Meta: ui.ToolMeta(name)}
 	mcp.AddTool(s, tool, func(ctx context.Context, _ *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
 		out, summary, err := h(ctx, input)
 		if err != nil {

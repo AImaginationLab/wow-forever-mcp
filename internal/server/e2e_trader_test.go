@@ -131,8 +131,15 @@ func TestPrompts(t *testing.T) {
 	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-choose-house", Arguments: map[string]string{"character": "no"}}); err == nil {
 		t.Error("bad optional character accepted")
 	}
-	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter", Arguments: map[string]string{"house_id": "abc"}}); err == nil {
-		t.Error("bad house_id accepted")
+	noHouse, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nt := noHouse.Messages[0].Content.(*mcp.TextContent).Text; !strings.Contains(nt, "house_id: unknown (run wow-choose-house first, or call wow_find_auction_house with the player's character)") {
+		t.Errorf("wow-deal-hunter without a house: %q", nt[:min(len(nt), 160)])
+	}
+	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter", Arguments: map[string]string{"house_id": "abc"}}); err == nil || !strings.Contains(err.Error(), "wow-choose-house") {
+		t.Errorf("bad house_id: %v", err)
 	}
 	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-material-shopper", Arguments: map[string]string{"character": "no"}}); err == nil {
 		t.Error("bad character accepted")
@@ -352,10 +359,17 @@ func TestPanelFields(t *testing.T) {
 	if len(deals.Deals) == 0 {
 		t.Fatal("no deals")
 	}
+	wantQuality := map[int64]string{1006: "COMMON", 1005: "UNCOMMON"}
 	for _, d := range deals.Deals {
 		if d.Listed < d.Units {
 			t.Errorf("deal %d: listed_quantity %d < units %d", d.ItemID, d.Listed, d.Units)
 		}
+		if d.Quality != wantQuality[d.ItemID] {
+			t.Errorf("deal %d: quality %q, want %q", d.ItemID, d.Quality, wantQuality[d.ItemID])
+		}
+	}
+	if depth.Quality != "COMMON" {
+		t.Errorf("depth quality = %q, want COMMON", depth.Quality)
 	}
 	if len(crafts.Crafts) == 0 || crafts.Crafts[0].ProductItemID <= 0 {
 		t.Errorf("first craft lacks product_item_id: %+v", crafts.Crafts)

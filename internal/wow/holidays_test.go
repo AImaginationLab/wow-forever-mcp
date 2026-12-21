@@ -51,6 +51,30 @@ func TestHolidayCalendarDec21(t *testing.T) {
 	if c.Today != "2026-12-21" || c.Days != 90 || c.Note == "" {
 		t.Errorf("calendar: %+v", c)
 	}
+	if len(c.Notes) != 0 {
+		t.Errorf("notes: %v", c.Notes)
+	}
+}
+
+func TestHolidayCalendarBeforeList(t *testing.T) {
+	c, err := HolidayCalendar(hday(t, "2026-11-20"), 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(c.Notes, "The hand-kept holiday list starts on 2026-12-15; earlier holidays aren't listed.") {
+		t.Errorf("notes: %v", c.Notes)
+	}
+}
+
+func TestHolidayCalendarSaturdayNote(t *testing.T) {
+	// May 2027 starts on a Saturday.
+	c, err := HolidayCalendar(hday(t, "2027-04-20"), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(c.Notes, "This month starts on a Saturday, so these dates are less certain.") {
+		t.Errorf("notes: %v", c.Notes)
+	}
 }
 
 func TestHolidayCalendarSettingUp(t *testing.T) {
@@ -89,6 +113,22 @@ func TestHolidayCalendarLastDay(t *testing.T) {
 	}
 	if e := c.Events[0]; e.ID != "winter-veil" || e.DaysLeft == nil || *e.DaysLeft != 1 {
 		t.Errorf("last day: %+v", e)
+	}
+}
+
+func TestEmbeddedHolidays(t *testing.T) {
+	list, err := holidayList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) == 0 {
+		t.Fatal("no holidays")
+	}
+	for _, h := range list {
+		if h.ID == "" || h.Name == "" || h.start.IsZero() || h.end.Before(h.start) ||
+			h.start.Format(time.DateOnly) != h.Start || h.end.Format(time.DateOnly) != h.End {
+			t.Errorf("holiday %+v", h)
+		}
 	}
 }
 

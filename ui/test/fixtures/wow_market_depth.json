@@ -30,6 +30,7 @@
     "text": "5g 0s 0c"
   },
   "name": "Bargain Ore",
+  "quality": "COMMON",
   "snapshot_time": "2026-12-19T10:00:00Z",
   "suggested_list_price": {
     "listed_at_or_below": 3,

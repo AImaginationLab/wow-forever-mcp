@@ -36,14 +36,14 @@ func (s *Service) FindAuctionHouse(ctx context.Context, character string) (*Hous
 	}
 	fac := strings.ToLower(c.Faction)
 	for i, h := range houses.Houses {
-		if h.Faction == fac && strings.EqualFold(c.Ruleset, h.UnofficialRealmType) {
+		if h.Faction == fac && sameRealmType(c.Ruleset, h.UnofficialRealmType) {
 			m.House = &houses.Houses[i]
 			break
 		}
 	}
 	if m.House == nil {
 		for _, h := range houses.Houses {
-			if h.Faction == fac && HouseLabel(h.ID) != "" { // skip houses reserved as empty
+			if h.Faction == fac && !isReserved(h.ID) {
 				m.Candidates = append(m.Candidates, h)
 			}
 		}

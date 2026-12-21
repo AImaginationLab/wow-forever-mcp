@@ -2,6 +2,7 @@ package wow
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -71,10 +72,81 @@ func TestFindAuctionHouseSkipsReservedHouses(t *testing.T) {
 	}
 }
 
+// rpIndex is a ruleset 1 house list that has the Roleplay PvP houses.
+const rpIndex = `{"auctions":[{"id":110,"name":"Alliance Auction House"},{"id":116,"name":"Blackwater Auction House"},
+	{"id":123,"name":"Alliance Auction House"},{"id":124,"name":"Horde Auction House"},{"id":125,"name":"Blackwater Auction House"}]}`
+
+func TestFindAuctionHouseRoleplayPvP(t *testing.T) {
+	s, fake := newService(t)
+	fake.Handle("/data/wow/ruleset/1/auctions/index", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(rpIndex))
+	})
+	m, err := s.FindAuctionHouse(context.Background(), "roley-mcroleplay")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Ruleset != "Roleplay PvP" {
+		t.Fatalf("ruleset: %q", m.Ruleset)
+	}
+	if m.House == nil || m.House.ID != 123 {
+		t.Fatalf("house: %+v (candidates %+v)", m.House, m.Candidates)
+	}
+	if m.NeutralHouse == nil || m.NeutralHouse.ID != 125 {
+		t.Errorf("neutral house: %+v", m.NeutralHouse)
+	}
+}
+
 func TestFindAuctionHouseInvalid(t *testing.T) {
 	s, _ := newService(t)
 	if _, err := s.FindAuctionHouse(context.Background(), "bad slug"); err == nil {
 		t.Error("invalid slug accepted")
+	}
+}
+
+func TestSameRealmType(t *testing.T) {
+	for _, c := range []struct {
+		ruleset, realm string
+		want           bool
+	}{
+		{"PvP", "PvP", true}, {"pvp", "PvP", true},
+		{"Normal", "Normal", true}, {"PvE", "Normal", true},
+		{"Roleplay", "Roleplay", true}, {"RP", "Roleplay", true},
+		{"Roleplay PvP", "RP-PvP", true}, {"RP PvP", "RP-PvP", true}, {"RP-PvP", "RP-PvP", true},
+		{"Roleplay PvP", "PvP", false}, {"Roleplay", "RP-PvP", false}, {"PvP", "Normal", false},
+		{"Hardcore", "PvP", false}, {"", "", false}, {"", "PvP", false},
+	} {
+		if got := sameRealmType(c.ruleset, c.realm); got != c.want {
+			t.Errorf("sameRealmType(%q, %q) = %v, want %v", c.ruleset, c.realm, got, c.want)
+		}
+	}
+}
+
+// Every realm type in the house mapping is reached by exactly one of the
+// ruleset names the server's own texts use (rulesets 1, 2, 3 and 15).
+func TestEveryRealmTypeReachable(t *testing.T) {
+	rulesets := []string{"PvP", "Normal", "Roleplay", "Roleplay PvP"}
+	for id, realm := range unofficialRealm {
+		if isReserved(id) {
+			continue
+		}
+		n := 0
+		for _, r := range rulesets {
+			if sameRealmType(r, realm) {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("house %d (%s) is matched by %d ruleset names, want 1", id, realm, n)
+		}
+	}
+}
+
+func TestIsReserved(t *testing.T) {
+	for id, want := range map[int64]bool{112: true, 115: true, 118: true, 110: false, 123: false, 999: false} {
+		if got := isReserved(id); got != want {
+			t.Errorf("isReserved(%d) = %v, want %v", id, got, want)
+		}
 	}
 }
 

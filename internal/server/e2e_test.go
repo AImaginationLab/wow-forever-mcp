@@ -135,8 +135,9 @@ func TestListToolsSchemasAndAnnotations(t *testing.T) {
 			continue
 		}
 		a := tool.Annotations
+		openWorld := name != "wow_holidays" // pure date maths, no outside calls
 		if a == nil || !a.ReadOnlyHint || a.DestructiveHint == nil || *a.DestructiveHint ||
-			!a.IdempotentHint || a.OpenWorldHint == nil || !*a.OpenWorldHint {
+			!a.IdempotentHint || a.OpenWorldHint == nil || *a.OpenWorldHint != openWorld {
 			t.Errorf("%s: annotations %+v", name, a)
 		}
 		if tool.Description == "" || len(tool.Description) > 700 || tool.Title == "" {

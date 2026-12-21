@@ -2,8 +2,10 @@ package wow
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -11,8 +13,8 @@ import (
 type Holiday struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
-	Start     string `json:"start" jsonschema:"YYYY-MM-DD"`
-	End       string `json:"end" jsonschema:"YYYY-MM-DD"`
+	Start     string `json:"start"`
+	End       string `json:"end"`
 	Confirmed bool   `json:"confirmed"`
 }
 
@@ -49,11 +51,32 @@ const (
 
 const holidayNote = "Blizzard publishes no holiday calendar: Darkmoon Faire dates follow the community schedule and the other holidays are a hand-kept list; dates marked unconfirmed are estimates."
 
-func loadHolidays() ([]Holiday, error) {
-	var h []Holiday
-	err := readData("data/holidays.json", &h)
-	return h, err
+// holiday is a Holiday with its dates parsed.
+type holiday struct {
+	Holiday
+	start, end time.Time
 }
+
+// holidayList is the embedded list, parsed and checked once.
+var holidayList = sync.OnceValues(func() ([]holiday, error) {
+	var raw []Holiday
+	if err := readData("data/holidays.json", &raw); err != nil {
+		return nil, err
+	}
+	if len(raw) == 0 {
+		return nil, errors.New("embedded holidays: the list is empty")
+	}
+	out := make([]holiday, 0, len(raw))
+	for _, h := range raw {
+		start, err1 := time.Parse(time.DateOnly, h.Start)
+		end, err2 := time.Parse(time.DateOnly, h.End)
+		if err1 != nil || err2 != nil || end.Before(start) {
+			return nil, fmt.Errorf("embedded holidays: bad dates for %s", h.ID)
+		}
+		out = append(out, holiday{Holiday: h, start: start, end: end})
+	}
+	return out, nil
+})
 
 func utcDate(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
@@ -70,7 +93,7 @@ func HolidayCalendar(today time.Time, days int) (*Calendar, error) {
 	if days < 1 || days > MaxHolidayDays {
 		return nil, fmt.Errorf("days must be between 1 and %d (got %d)", MaxHolidayDays, days)
 	}
-	holidays, err := loadHolidays()
+	holidays, err := holidayList()
 	if err != nil {
 		return nil, err
 	}
@@ -93,17 +116,18 @@ func HolidayCalendar(today time.Time, days int) (*Calendar, error) {
 		}
 		cal.Events = append(cal.Events, e)
 	}
-	var lastEnd time.Time
+	firstStart, lastEnd := holidays[0].start, holidays[0].end
 	for _, h := range holidays {
-		start, err1 := time.Parse(time.DateOnly, h.Start)
-		end, err2 := time.Parse(time.DateOnly, h.End)
-		if err1 != nil || err2 != nil {
-			return nil, fmt.Errorf("embedded holidays: bad dates for %s", h.ID)
+		if h.start.Before(firstStart) {
+			firstStart = h.start
 		}
-		if end.After(lastEnd) {
-			lastEnd = end
+		if h.end.After(lastEnd) {
+			lastEnd = h.end
 		}
-		add(Event{ID: h.ID, Name: h.Name, Confirmed: h.Confirmed}, start, end)
+		add(Event{ID: h.ID, Name: h.Name, Confirmed: h.Confirmed}, h.start, h.end)
+	}
+	if today.Before(firstStart) {
+		cal.Notes = append(cal.Notes, fmt.Sprintf("The hand-kept holiday list starts on %s; earlier holidays aren't listed.", firstStart.Format(time.DateOnly)))
 	}
 	if limit.After(lastEnd) {
 		cal.Notes = append(cal.Notes, fmt.Sprintf("The hand-kept holiday list ends on %s; later holidays aren't listed yet.", lastEnd.Format(time.DateOnly)))

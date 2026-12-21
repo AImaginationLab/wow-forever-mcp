@@ -57,11 +57,11 @@ func (h *handlers) promptHandler(sk skills.Skill, args []*mcp.PromptArgument) mc
 		var inputs []string
 		for _, a := range args {
 			v := strings.TrimSpace(given[a.Name])
-			if v == "" && !a.Required && a.Name == "character" {
-				continue
-			}
 			switch a.Name {
 			case "character":
+				if v == "" && !a.Required {
+					continue
+				}
 				slug, err := wow.NormalizeCharacter(v)
 				if err != nil {
 					return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: err.Error()}
@@ -92,11 +92,11 @@ func (h *handlers) promptHouse(v string) (string, error) {
 		if h.defaultHouse != 0 {
 			return strconv.FormatInt(h.defaultHouse, 10), nil
 		}
-		return "unknown (call wow_list_auction_houses first and ask which house to use)", nil
+		return "unknown (run wow-choose-house first, or call wow_find_auction_house with the player's character)", nil
 	}
 	n, err := strconv.ParseInt(v, 10, 64)
 	if err != nil || wow.ValidateID("house_id", n) != nil {
-		return "", fmt.Errorf("house_id must be a positive auction house id; call wow_list_auction_houses to list them")
+		return "", fmt.Errorf("house_id must be a positive auction house id; run wow-choose-house or call wow_find_auction_house with the player's character")
 	}
 	return strconv.FormatInt(n, 10), nil
 }
