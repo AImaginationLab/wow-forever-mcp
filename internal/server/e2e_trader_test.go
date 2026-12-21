@@ -1,0 +1,187 @@
+package server
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/AImaginationLab/wow-forever-mcp/internal/blizzardtest"
+	"github.com/AImaginationLab/wow-forever-mcp/internal/wow"
+)
+
+var phase2Tools = []string{
+	"wow_price_recipe", "wow_character_crafts", "wow_market_depth", "wow_find_deals",
+	"wow_vendor_flips", "wow_darkmoon_faire", "wow_profession_materials",
+}
+
+func TestCallTraderTools(t *testing.T) {
+	cs, _ := connect(t, blizzardtest.House)
+	c := blizzardtest.Character
+
+	res := call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 501})
+	wantOK(t, "price recipe", res, "profit 91s 98c")
+	res = call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 503, "crafts": 2})
+	wantOK(t, "price recipe unknown", res, "Profit is unknown")
+	var rp wow.RecipePrice
+	structured(t, res, &rp)
+	if rp.Profit != nil || rp.Crafts != 2 {
+		t.Errorf("recipe 503: %+v", rp)
+	}
+
+	res = call(t, cs, "wow_character_crafts", map[string]any{"character": c})
+	wantOK(t, "crafts", res, "Testcloth Tunic 91s 98c (2 listed)")
+
+	res = call(t, cs, "wow_market_depth", map[string]any{"item_id": 1001, "quantity": 15})
+	wantOK(t, "depth", res, "Buying 15 costs 15s 60c")
+	var d wow.Depth
+	structured(t, res, &d)
+	if len(d.Tiers) != 3 || d.SuggestedListPrice.Unit.Copper != 99 {
+		t.Errorf("depth: %+v", d)
+	}
+
+	// Defaults from the schema: min_profit_copper 10000 keeps only the ore.
+	res = call(t, cs, "wow_find_deals", nil)
+	wantOK(t, "deals", res, "check in game before buying")
+	var deals wow.Deals
+	structured(t, res, &deals)
+	if len(deals.Deals) != 1 || deals.Deals[0].Name != "Bargain Ore" {
+		t.Errorf("deals: %+v", deals.Deals)
+	}
+	res = call(t, cs, "wow_find_deals", map[string]any{"min_profit_copper": 0})
+	structured(t, res, &deals)
+	if len(deals.Deals) != 2 {
+		t.Errorf("explicit min_profit_copper 0 must be kept: %+v", deals.Deals)
+	}
+
+	res = call(t, cs, "wow_vendor_flips", map[string]any{"limit": 5})
+	wantOK(t, "flips", res, "vendor flip(s) on house 116")
+
+	res = call(t, cs, "wow_darkmoon_faire", map[string]any{"today": "2026-12-20"})
+	wantOK(t, "faire", res, "estimated (community schedule)")
+	var f wow.Faire
+	structured(t, res, &f)
+	if f.Schedule.Opens != "2027-01-04" || len(f.Decks) != 4 || len(f.TurnIns) == 0 {
+		t.Errorf("faire: %+v", f.Schedule)
+	}
+
+	res = call(t, cs, "wow_profession_materials", map[string]any{"character": c})
+	wantOK(t, "materials", res, "1 deal(s)")
+}
+
+func TestTraderErrorPaths(t *testing.T) {
+	cs, _ := connect(t, 0)
+	c := blizzardtest.Character
+	wantToolError(t, "no house", call(t, cs, "wow_find_deals", nil), "wow_list_auction_houses")
+	wantToolError(t, "crafts 0", call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 501, "house_id": 116, "crafts": 0}), "crafts")
+	wantToolError(t, "crafts 201", call(t, cs, "wow_price_recipe", map[string]any{"recipe_id": 501, "house_id": 116, "crafts": 201}), "crafts")
+	wantToolError(t, "bad character", call(t, cs, "wow_character_crafts", map[string]any{"character": "x", "house_id": 116}), "character")
+	wantToolError(t, "big quantity", call(t, cs, "wow_market_depth", map[string]any{"item_id": 1001, "house_id": 116, "quantity": 100001}), "quantity")
+	wantToolError(t, "bad ratio", call(t, cs, "wow_find_deals", map[string]any{"house_id": 116, "max_ratio": 0.99}), "max_ratio")
+	wantToolError(t, "bad date", call(t, cs, "wow_darkmoon_faire", map[string]any{"house_id": 116, "today": "2026-13-40"}), "YYYY-MM-DD")
+	wantToolError(t, "bad limit", call(t, cs, "wow_vendor_flips", map[string]any{"house_id": 116, "limit": 0}), "limit")
+	wantToolError(t, "unknown character", call(t, cs, "wow_profession_materials", map[string]any{"character": "nobody-atall", "house_id": 116}), "not found")
+	wantToolError(t, "max recipes", call(t, cs, "wow_profession_materials", map[string]any{"character": c, "house_id": 116, "max_recipes": 500}), "max_recipes")
+}
+
+func TestPrompts(t *testing.T) {
+	cs, _ := connect(t, 0)
+	ctx := context.Background()
+	list, err := cs.ListPrompts(ctx, &mcp.ListPromptsParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, p := range list.Prompts {
+		names = append(names, p.Name)
+	}
+	if strings.Join(names, ",") != "wow-crafting-advisor,wow-deal-hunter,wow-faire-prep,wow-material-shopper" {
+		t.Errorf("prompts: %v", names)
+	}
+	got, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-crafting-advisor",
+		Arguments: map[string]string{"character": "Testy-Mctestface", "house_id": "116"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := got.Messages[0].Content.(*mcp.TextContent).Text
+	for _, want := range []string{"character: testy-mctestface", "house_id: 116", "wow_character_crafts", "wow_market_depth"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("prompt text lacks %q", want)
+		}
+	}
+	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-deal-hunter", Arguments: map[string]string{"house_id": "abc"}}); err == nil {
+		t.Error("bad house_id accepted")
+	}
+	if _, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: "wow-material-shopper", Arguments: map[string]string{"character": "no"}}); err == nil {
+		t.Error("bad character accepted")
+	}
+}
+
+func TestHouseCompletion(t *testing.T) {
+	cs, _ := connect(t, 0)
+	ctx := context.Background()
+	complete := func(arg, value string) []string {
+		res, err := cs.Complete(ctx, &mcp.CompleteParams{
+			Ref:      &mcp.CompleteReference{Type: "ref/prompt", Name: "wow-deal-hunter"},
+			Argument: mcp.CompleteParamsArgument{Name: arg, Value: value},
+		})
+		if err != nil {
+			t.Fatalf("complete: %v", err)
+		}
+		return res.Completion.Values
+	}
+	if got := strings.Join(complete("house_id", "11"), ","); got != "110,112,114,116" {
+		t.Errorf("house_id 11 -> %s", got)
+	}
+	if got := complete("house_id", "116"); len(got) != 1 {
+		t.Errorf("house_id 116 -> %v", got)
+	}
+	if got := complete("character", "te"); len(got) != 0 {
+		t.Errorf("character must not complete: %v", got)
+	}
+}
+
+func TestSkillsExtension(t *testing.T) {
+	cs, _ := connect(t, 0)
+	ctx := context.Background()
+	disc, err := cs.Discover(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if disc.Capabilities == nil || disc.Capabilities.Resources == nil || disc.Capabilities.Extensions[SkillsExtension] == nil ||
+		disc.Capabilities.Prompts == nil || disc.Capabilities.Completions == nil || disc.Capabilities.Logging != nil {
+		t.Fatalf("capabilities: %+v", disc.Capabilities)
+	}
+	list, err := mcp.CallCustomMethod[*skillsListParams, *skillsListResult](ctx, cs, "skills/list", &skillsListParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Skills) != 4 || list.ResultType != "complete" || list.TTLMs <= 0 || list.CacheScope != "public" {
+		t.Fatalf("skills/list: %+v", list)
+	}
+	for _, e := range list.Skills {
+		name := e.Frontmatter["name"]
+		if e.URI != "skill://"+name+"/SKILL.md" || len(e.Resources) != 1 || e.Frontmatter["description"] == "" {
+			t.Errorf("entry: %+v", e)
+		}
+		rr, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: e.URI})
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := rr.Contents[0].Text
+		sum := sha256.Sum256([]byte(body))
+		if e.Resources[0].Digest != "sha256:"+hex.EncodeToString(sum[:]) || e.Resources[0].Size != len(body) || rr.Contents[0].MIMEType != "text/markdown" {
+			t.Errorf("%s: manifest does not match the served bytes", name)
+		}
+	}
+	got, err := mcp.CallCustomMethod[*skillsGetParams, *skillsGetResult](ctx, cs, "skills/get", &skillsGetParams{URI: "skill://wow-faire-prep/SKILL.md"})
+	if err != nil || got.Skill.Frontmatter["name"] != "wow-faire-prep" {
+		t.Errorf("skills/get: %+v, %v", got, err)
+	}
+	if _, err := mcp.CallCustomMethod[*skillsGetParams, *skillsGetResult](ctx, cs, "skills/get", &skillsGetParams{URI: "skill://nope/SKILL.md"}); err == nil || !strings.Contains(err.Error(), "unknown skill") {
+		t.Errorf("unknown skill: %v", err)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/AImaginationLab/wow-forever-mcp/internal/wow"
+	"github.com/AImaginationLab/wow-forever-mcp/skills"
 )
 
 // Name is the server's MCP implementation name.
@@ -49,20 +50,35 @@ func New(opts Options) *mcp.Server {
 	if version == "" {
 		version = "dev"
 	}
+	h := &handlers{svc: opts.Service, defaultHouse: opts.DefaultHouse, log: logger}
 	s := mcp.NewServer(&mcp.Implementation{Name: Name, Title: "WoW Forever", Version: version}, &mcp.ServerOptions{
 		Instructions: Instructions,
 		Logger:       logger,
-		// Advertise tools only: the SDK would otherwise add logging, which
-		// 2026-07-28 deprecates. Logs go to stderr.
-		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+		// List capabilities explicitly: the SDK would otherwise add logging,
+		// which 2026-07-28 deprecates (logs go to stderr). Resources carry the
+		// skills of the Skills extension.
+		Capabilities: &mcp.ServerCapabilities{
+			Tools:       &mcp.ToolCapabilities{},
+			Prompts:     &mcp.PromptCapabilities{},
+			Resources:   &mcp.ResourceCapabilities{},
+			Completions: &mcp.CompletionCapabilities{},
+			Extensions:  map[string]any{SkillsExtension: map[string]any{}},
+		},
+		CompletionHandler: h.complete,
 		SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) {
 			if c.TTLMs == 0 {
 				c.TTLMs = 3_600_000 // the tool list never changes while running
 			}
 		},
 	})
-	h := &handlers{svc: opts.Service, defaultHouse: opts.DefaultHouse, log: logger}
 	h.registerPhase1(s)
+	h.registerTrader(s)
+	all, err := skills.All()
+	if err != nil {
+		panic(err) // embedded files: caught by tests
+	}
+	registerSkills(s, all)
+	h.registerPrompts(s, all)
 	return s
 }
 

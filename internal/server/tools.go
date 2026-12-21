@@ -128,7 +128,11 @@ func (h *handlers) getRecipe(ctx context.Context, in recipeIn) (*wow.Recipe, str
 	}
 	makes := "makes no item"
 	if p := r.Product(); p != nil {
-		makes = fmt.Sprintf("makes %g-%g x %s (%d)", r.CraftedQuantity.Min, r.CraftedQuantity.Max, p.Name, p.ID)
+		qty := fmt.Sprintf("%g", r.CraftedQuantity.Min)
+		if r.CraftedQuantity.Max > r.CraftedQuantity.Min {
+			qty += fmt.Sprintf("-%g", r.CraftedQuantity.Max)
+		}
+		makes = fmt.Sprintf("makes %s x %s (%d)", qty, p.Name, p.ID)
 	}
 	parts := make([]string, 0, len(r.Reagents))
 	for _, rg := range r.Reagents {
