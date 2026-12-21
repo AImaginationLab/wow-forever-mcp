@@ -1,0 +1,67 @@
+{
+  "deals": [
+    {
+      "auctions": 1,
+      "cheapest_unit_price": {
+        "copper": 10000,
+        "text": "1g 0s 0c"
+      },
+      "cost": {
+        "copper": 30000,
+        "text": "3g 0s 0c"
+      },
+      "item_id": 1006,
+      "listed_quantity": 100,
+      "market_unit_price": {
+        "copper": 50000,
+        "text": "5g 0s 0c"
+      },
+      "name": "Bargain Ore",
+      "profit": {
+        "copper": 112500,
+        "text": "11g 25s 0c"
+      },
+      "quality": "COMMON",
+      "ratio": 0.2,
+      "revenue_after_cut": {
+        "copper": 142500,
+        "text": "14g 25s 0c"
+      },
+      "units": 3
+    },
+    {
+      "auctions": 1,
+      "cheapest_unit_price": {
+        "copper": 2,
+        "text": "2c"
+      },
+      "cost": {
+        "copper": 2,
+        "text": "2c"
+      },
+      "item_id": 1005,
+      "listed_quantity": 21,
+      "market_unit_price": {
+        "copper": 7,
+        "text": "7c"
+      },
+      "name": "Reagent Dust",
+      "profit": {
+        "copper": 5,
+        "text": "5c"
+      },
+      "quality": "UNCOMMON",
+      "ratio": 0.286,
+      "revenue_after_cut": {
+        "copper": 7,
+        "text": "7c"
+      },
+      "units": 1
+    }
+  ],
+  "house_id": 116,
+  "house_label": "Blackwater · PvP",
+  "items_scanned": 21,
+  "snapshot_time": "2026-12-19T10:00:00Z",
+  "warning": "Listings can be wrong or bait; check in game before buying."
+}

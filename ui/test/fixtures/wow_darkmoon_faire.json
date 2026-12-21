@@ -1,0 +1,126 @@
+{
+  "decks": [
+    {
+      "deck_id": 19228,
+      "missing_cards": 8,
+      "name": "Beasts Deck",
+      "trinket": "Darkmoon Card: Blue Dragon",
+      "verdict": "Can't build from the auction house: 8 card(s) not listed"
+    },
+    {
+      "deck_id": 19257,
+      "missing_cards": 8,
+      "name": "Warlords Deck",
+      "trinket": "Darkmoon Card: Heroism",
+      "verdict": "Can't build from the auction house: 8 card(s) not listed"
+    },
+    {
+      "deck_id": 19267,
+      "missing_cards": 8,
+      "name": "Elementals Deck",
+      "trinket": "Darkmoon Card: Maelstrom",
+      "verdict": "Can't build from the auction house: 8 card(s) not listed"
+    },
+    {
+      "deck_id": 19277,
+      "missing_cards": 8,
+      "name": "Portals Deck",
+      "trinket": "Darkmoon Card: Twisting Nether",
+      "verdict": "Can't build from the auction house: 8 card(s) not listed"
+    }
+  ],
+  "house_id": 116,
+  "house_label": "Blackwater · PvP",
+  "schedule": {
+    "closes": "2027-01-10",
+    "label": "estimated (community schedule)",
+    "location": "Elwynn Forest",
+    "opens": "2027-01-04",
+    "setup": "2027-01-01",
+    "status": "upcoming"
+  },
+  "turn_ins": [
+    {
+      "item_id": 11407,
+      "name": "Torn Bear Pelt",
+      "qty": 5,
+      "rep_requirement": "only while Darkmoon Faire reputation is at most 1100",
+      "short_by": 5,
+      "tickets": 4
+    },
+    {
+      "item_id": 5117,
+      "name": "Vibrant Plume",
+      "qty": 5,
+      "short_by": 5,
+      "tickets": 12
+    },
+    {
+      "item_id": 5134,
+      "name": "Small Furry Paw",
+      "qty": 5,
+      "rep_requirement": "only while Darkmoon Faire reputation is at most 400",
+      "short_by": 5,
+      "tickets": 1
+    },
+    {
+      "item_id": 4582,
+      "name": "Soft Bushy Tail",
+      "qty": 5,
+      "short_by": 5,
+      "tickets": 8
+    },
+    {
+      "item_id": 3835,
+      "name": "Green Iron Bracers",
+      "qty": 3,
+      "short_by": 3,
+      "tickets": 8
+    },
+    {
+      "item_id": 19933,
+      "name": "Glowing Scorpid Blood",
+      "qty": 10,
+      "rep_requirement": "needs high Darkmoon Faire reputation",
+      "short_by": 10,
+      "tickets": 20
+    },
+    {
+      "item_id": 11404,
+      "name": "Evil Bat Eye",
+      "qty": 10,
+      "short_by": 10,
+      "tickets": 20
+    },
+    {
+      "item_id": 12644,
+      "name": "Dense Grinding Stone",
+      "qty": 8,
+      "short_by": 8,
+      "tickets": 20
+    },
+    {
+      "item_id": 15994,
+      "name": "Thorium Widget",
+      "qty": 6,
+      "rep_requirement": "needs Darkmoon Faire reputation of at least 5001",
+      "short_by": 6,
+      "tickets": 20
+    },
+    {
+      "item_id": 15564,
+      "name": "Rugged Armor Kit",
+      "qty": 8,
+      "short_by": 8,
+      "tickets": 20
+    },
+    {
+      "item_id": 4363,
+      "name": "Copper Modulator",
+      "qty": 5,
+      "rep_requirement": "only while Darkmoon Faire reputation is at most 400",
+      "short_by": 5,
+      "tickets": 1
+    }
+  ]
+}

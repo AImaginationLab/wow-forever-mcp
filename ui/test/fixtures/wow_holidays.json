@@ -1,0 +1,71 @@
+{
+  "days": 90,
+  "events": [
+    {
+      "confirmed": true,
+      "days_left": 13,
+      "end": "2027-01-02",
+      "id": "winter-veil",
+      "name": "Feast of Winter Veil",
+      "start": "2026-12-15",
+      "status": "open"
+    },
+    {
+      "confirmed": false,
+      "days_until_start": 14,
+      "end": "2027-01-10",
+      "id": "darkmoon-faire",
+      "label": "estimated (community schedule)",
+      "name": "Darkmoon Faire",
+      "setup": "2027-01-01",
+      "start": "2027-01-04",
+      "status": "upcoming",
+      "where": "Elwynn Forest"
+    },
+    {
+      "confirmed": false,
+      "days_until_start": 40,
+      "end": "2027-02-13",
+      "id": "lunar-festival",
+      "name": "Lunar Festival",
+      "start": "2027-01-30",
+      "status": "upcoming"
+    },
+    {
+      "confirmed": false,
+      "days_until_start": 48,
+      "end": "2027-02-20",
+      "id": "love-is-in-the-air",
+      "name": "Love is in the Air",
+      "start": "2027-02-07",
+      "status": "upcoming"
+    },
+    {
+      "confirmed": false,
+      "days_until_start": 49,
+      "end": "2027-02-14",
+      "id": "darkmoon-faire",
+      "label": "estimated (community schedule)",
+      "name": "Darkmoon Faire",
+      "setup": "2027-02-05",
+      "start": "2027-02-08",
+      "status": "upcoming",
+      "where": "Mulgore"
+    },
+    {
+      "confirmed": false,
+      "days_until_start": 77,
+      "end": "2027-03-14",
+      "id": "darkmoon-faire",
+      "label": "estimated (community schedule)",
+      "name": "Darkmoon Faire",
+      "setup": "2027-03-05",
+      "start": "2027-03-08",
+      "status": "upcoming",
+      "where": "Elwynn Forest"
+    }
+  ],
+  "house_id": 116,
+  "note": "Blizzard publishes no holiday calendar: Darkmoon Faire dates follow the community schedule and the other holidays are a hand-kept list; dates marked unconfirmed are estimates.",
+  "today": "2026-12-21"
+}

@@ -1,0 +1,20 @@
+{
+  "character": "testy-mctestface",
+  "faction": "Alliance",
+  "house": {
+    "faction": "alliance",
+    "id": 110,
+    "name": "Alliance Auction House",
+    "unofficial_realm_type": "PvP"
+  },
+  "keep_it": "Set WOW_DEFAULT_HOUSE=110 to use this house every time.",
+  "name": "Testy-Mctestface",
+  "neutral_house": {
+    "faction": "blackwater",
+    "id": 116,
+    "name": "Blackwater Auction House",
+    "unofficial_realm_type": "PvP"
+  },
+  "note": "Each auction house is a separate market. The realm type per house is an unofficial community mapping, not confirmed by Blizzard.",
+  "ruleset": "PvP"
+}
