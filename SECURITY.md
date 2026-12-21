@@ -21,5 +21,6 @@ Only the latest release receives security fixes.
 In scope: anything that could leak the Blizzard client secret or access
 token, make the server contact a host other than the Blizzard API, write
 anything but MCP messages to stdout, or bypass input validation, size caps or
-rate limits. The security model is described in [DESIGN.md](DESIGN.md) and the
-README.
+rate limits. Also in scope: a panel that renders game or player text as HTML,
+or loads anything from outside the server. The security model is described in
+[DESIGN.md](DESIGN.md) and the README.

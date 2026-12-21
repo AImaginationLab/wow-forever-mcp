@@ -84,11 +84,14 @@ Everything is set with environment variables. Secrets are never accepted as comm
 | `WOW_MAX_REQUESTS_PER_HOUR` | `3000` | 1 to 30,000 |
 | `WOW_LOG_LEVEL` | `info` | logs go to stderr |
 
+Not sure which auction house is yours? Ask Claude to find it for your character, or set `WOW_DEFAULT_HOUSE`. The server doesn't remember the choice between chats; the variable does.
+
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
 | `wow_list_auction_houses` | Lists the auction houses (id, name, faction) |
+| `wow_find_auction_house` | Finds a character's auction house from their faction and ruleset |
 | `wow_search_items` | Finds items by name, best match first |
 | `wow_get_item` | Item details, stats and vendor prices |
 | `wow_get_recipe` | A recipe's materials and what it makes |
@@ -103,6 +106,7 @@ Everything is set with environment variables. Secrets are never accepted as comm
 | `wow_find_deals` | Items listed well below their market price |
 | `wow_vendor_flips` | Everyday vendor goods that sell for more on the auction house |
 | `wow_darkmoon_faire` | Next Faire dates, build-or-buy for each deck, and cost per ticket |
+| `wow_holidays` | Holidays and Darkmoon Faires that are on now or coming up |
 
 Characters are written as `name-surname`, since WoW Forever has no realms. Blizzard's API doesn't expose bags, bank, gold or mail, so neither does this server.
 
@@ -124,12 +128,24 @@ Deals can be wrong or bait, so check in game before you buy.
 
 Every answer is worked out from Blizzard's data at the moment you ask. Nothing is written to disk and there's no history, so there's nothing to back up or leak. The catch: without history, "market price" describes what's listed now, not what has actually sold.
 
+## Panels
+
+Apps that support MCP Apps, like Claude Desktop and VS Code, also show some answers as panels:
+
+- Deals, vendor flips, crafts and materials in a sortable table. Click a row to see its price ladder.
+- An item's price ladder and the cost to buy a given amount.
+- A character card with gear, professions and auction house tabs.
+- Holidays on now or coming up, and the Darkmoon Faire's decks and prize tickets.
+
+Other apps get the same answers as text. The panels are built into the server and load nothing from the internet.
+
 ## Running the skills
 
-Four ready-made workflows chain the tools together:
+Five ready-made workflows chain the tools together:
 
 | Skill | Takes | What you get |
 | --- | --- | --- |
+| `wow-choose-house` | character | which auction house is yours, used for the rest of the chat |
 | `wow-crafting-advisor` | character, house | the most profitable things to craft, what the materials cost, and where to list them |
 | `wow-material-shopper` | character, house | the materials your recipes use that are cheap right now |
 | `wow-deal-hunter` | house | underpriced listings and vendor flips worth doing |
@@ -140,6 +156,7 @@ The house is optional if you've set `WOW_DEFAULT_HOUSE`.
 **In Claude Code, as MCP prompts.** These work as soon as the server is added. Type `/` to see them:
 
 ```
+/mcp__wow-forever__wow-choose-house name-surname
 /mcp__wow-forever__wow-crafting-advisor name-surname 116
 /mcp__wow-forever__wow-material-shopper name-surname 116
 /mcp__wow-forever__wow-deal-hunter 116
@@ -160,7 +177,7 @@ Then run one by name, or just ask and Claude picks the right one:
 > anything cheap I should flip on house 116?
 ```
 
-**In other MCP clients,** the four workflows show up wherever the client lists a server's prompts. Clients that support the MCP Skills extension can also load the skills straight from the server.
+**In other MCP clients,** the workflows show up wherever the client lists a server's prompts. Clients that support the MCP Skills extension can also load the skills straight from the server.
 
 ## Rate limits
 
@@ -172,7 +189,7 @@ Blizzard allows 36,000 requests an hour per client. This server stays far below 
 - Your secret and access token stay in memory and are never logged or returned.
 - It only ever connects to `oauth.battle.net` and `{us,eu}.api.blizzard.com`. Tools can't be pointed at another URL.
 - Input is validated, lists are capped, and response sizes are limited.
-- Dependencies are just the official MCP Go SDK and its JSON Schema library. CI runs `go vet`, the race detector and `govulncheck`.
+- Go dependencies are just the official MCP Go SDK and its JSON Schema library. The panels are built from the official MCP Apps library, pinned to exact versions. CI runs `go vet`, the race detector, `govulncheck` and `npm audit`, and checks that the built panels match their source.
 
 More detail is in [DESIGN.md](DESIGN.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
@@ -197,6 +214,12 @@ go vet ./...
 ```
 
 Tests use a fake Blizzard API with made-up data, so they need no credentials or network. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The panels come prebuilt in `internal/ui/panels`, so building the server needs no Node. To change them:
+
+```sh
+cd ui && nvm use && npm ci --ignore-scripts && npm test && npm run build
+```
 
 ## License
 
