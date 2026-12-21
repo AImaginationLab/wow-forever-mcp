@@ -85,7 +85,7 @@ func TestSchemaBounds(t *testing.T) {
 	}
 	for _, tool := range res.Tools {
 		in := mustJSON(t, tool.InputSchema)
-		if strings.Contains(in, `"character"`) && !strings.Contains(in, `"pattern":"^\\p{L}{2,24}-\\p{L}{2,24}$"`) {
+		if strings.Contains(in, `"character"`) && !strings.Contains(in, `"pattern":"^[^-\\s]{2,24}-[^-\\s]{2,24}$"`) {
 			t.Errorf("%s: character has no pattern: %s", tool.Name, in)
 		}
 		if strings.Contains(in, `"min_profit_copper"`) && !strings.Contains(in, `"maximum":10000000000000`) {
@@ -93,4 +93,26 @@ func TestSchemaBounds(t *testing.T) {
 		}
 	}
 	wantToolError(t, "profit over max", call(t, cs, "wow_find_deals", map[string]any{"house_id": 116, "min_profit_copper": wow.MaxProfitCopper + 1}), "min_profit_copper")
+}
+
+// A spent hourly budget stops the vendor lookups early: the tool returns
+// partial flips and skipped entries, not an error (and never panics).
+func TestVendorFlipsWithSpentBudget(t *testing.T) {
+	// 6 requests: the token, two snapshots, then 3 item lookups.
+	cs, _ := connectBudget(t, blizzardtest.House, 6)
+	res := call(t, cs, "wow_vendor_flips", nil)
+	if res.IsError {
+		t.Fatalf("want partial results, got error: %s", text(res))
+	}
+	var f wow.VendorFlips
+	structured(t, res, &f)
+	stopped := 0
+	for _, s := range f.Skipped {
+		if strings.HasPrefix(s.Reason, "not looked up (stopped early: ") {
+			stopped++
+		}
+	}
+	if len(f.Flips) == 0 || len(f.Flips) > 3 || stopped == 0 || !strings.Contains(strings.Join(f.Notes, " "), "stopped early") {
+		t.Errorf("flips %d, stopped-early skips %d, notes %v", len(f.Flips), stopped, f.Notes)
+	}
 }

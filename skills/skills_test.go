@@ -50,3 +50,22 @@ func TestParseRejectsInvalidYAML(t *testing.T) {
 		t.Errorf("quoted value: %+v, %v", good.Description, err)
 	}
 }
+
+func TestParseRejectsAmbiguousScalars(t *testing.T) {
+	for _, v := range []string{"yes", "No", "TRUE", "false", "null", "Null", "~", "42", "-1", "+3", "3.14", "1e3", ".5", "0x1F", ".inf", "ok\t# comment", "ok # comment"} {
+		in := "---\nname: x\ndescription: " + v + "\n---\n# B\n"
+		if _, err := parse([]byte(in)); err == nil {
+			t.Errorf("unquoted %q accepted", v)
+		}
+		quoted := "---\nname: x\ndescription: \"" + v + "\"\n---\n# B\n"
+		if s, err := parse([]byte(quoted)); err != nil || s.Description != v {
+			t.Errorf("quoted %q: %q, %v", v, s.Description, err)
+		}
+	}
+	if _, err := parse([]byte("---\nname:x\ndescription: ok\n---\n# B\n")); err == nil {
+		t.Error(`"name:x" (no space after the colon) accepted`)
+	}
+	if s, err := parse([]byte("---\nname: x\ndescription: 5% cut, 3 decks\n---\n# B\n")); err != nil || s.Description != "5% cut, 3 decks" {
+		t.Errorf("a plain scalar that starts with a digit: %q, %v", s.Description, err)
+	}
+}

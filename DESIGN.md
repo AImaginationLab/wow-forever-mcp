@@ -153,7 +153,7 @@ Decisions made without the owner, each with its cost if wrong.
     lookups fall back through `static-classic1x` and `static`. *Cost:* items
     only in the fallback namespaces are found by id, not name; a match beyond
     the first 100 hits (in id order) is missed.
-13. **Character input is trimmed and lowercased** before the strict check, so
+13. **Character input is lowercased** before the strict check, so
     `Testy-Mctestface` works. *Cost:* none known.
 14. **Ruleset and house ids are not restricted to today's known values**, only
     to positive `int32`; unknown ids come back as not found. *Cost:* one wasted
@@ -202,23 +202,45 @@ Decisions made without the owner, each with its cost if wrong.
 
 ### Fix-wave rulings (after the live test and security review)
 
-26. **Regular auctions are indivisible.** Cost to buy N takes divisible
-    commodity units first at each price, then whole regular auctions (smallest
-    first) at their exact buyout, so `bought` can exceed the request and the
-    output says so. *Cost:* none known; it matches what a player pays.
-27. **One fan-out helper** for every multi-lookup tool: 4 workers, stops
-    dispatching when the caller cancels, at a 90 s deadline, or after 5 non-404
-    errors in a row, and returns partial results with a note. A panic in a
-    lookup becomes an error. *Cost:* a slow first call may return partial
-    results; calling again continues from the cache.
+26. **Cost to buy N is the cheapest plan, with regular auctions indivisible.**
+    Commodity units are divisible; a regular auction is bought whole at its
+    exact buyout. The plan is an exact 0/1 knapsack over the lots (divisible
+    units filled cheapest first) when lots x (N + 1) <= 4,000,000; beyond that it
+    searches the cheapest lots that fit that budget (at least 16) and keeps the
+    better of that and buying in strict price order, so it is never worse than
+    the price-order walk (checked by a randomized test). Above 250,000 units it
+    walks in price order. `bought` can exceed N; every output fed by it
+    (recipe reagents, `wow_character_crafts` rows, market depth, Faire cards and
+    turn-ins) then carries a note. Deal costs use the exact cost of every
+    listing at or below the deal price. *Cost:* very large books with many lots
+    may get a slightly dearer plan than the true optimum.
+27. **One fan-out helper** for every multi-lookup tool: 4 workers. It stops
+    dispatching when the caller cancels or at a 90 s deadline (aborting lookups
+    in flight, which count as neither done nor failed), or after 5 non-404
+    errors in a row (lookups in flight then still finish and are kept). It
+    returns partial results with a note; ids never looked up are reported as
+    such, never treated as found. A panic in a lookup becomes an error.
+    *Cost:* a slow first call may return partial results; calling again
+    continues from the cache.
 28. **Panic recovery middleware** around every MCP handler returns a JSON-RPC
     internal error and logs only the method and the panic's type. *Cost:* the
     log has less detail for debugging.
-29. **The character pattern is in the input schema**, so malformed characters
-    are rejected by the SDK's schema check with a pattern error instead of our
-    longer hint. *Cost:* a terser message; the field description explains it.
-30. **Skill frontmatter is a strict YAML subset** (flat keys, plain scalars YAML
-    reads identically, or quoted strings without escapes); anything else fails
-    the build's tests. *Cost:* richer YAML needs a parser change.
+29. **Two character patterns.** The input schema carries a portable shape
+    check, `^[^-\s]{2,24}-[^-\s]{2,24}$` (no `\p{L}`, which not every JSON
+    Schema validator understands); the handler applies the strict
+    letters-only `^\p{L}{2,24}-\p{L}{2,24}$` with an actionable message.
+    *Cost:* shape errors (no hyphen, spaces) get the SDK's terser pattern
+    message; the field description explains the format.
+30. **Skill frontmatter is a strict YAML subset**: flat `key: value` lines
+    (a space after the colon), and values that are either quoted once without
+    escapes or plain scalars YAML reads as the same string (no leading
+    indicator, no `: `, no ` #` or tab-`#` comment, not a boolean, null or
+    number). Anything else fails the tests. *Cost:* richer YAML needs a parser
+    change.
 31. **Secrets are stored behind a pointer**, so reflection-based printing of an
     unexported field shows an address, never the value. *Cost:* none known.
+32. **Panics never leak their value.** The shared-call (singleflight) recovery
+    returns a generic "internal error" and logs only the panic's type, like the
+    handler middleware (ruling 28); `main` makes the stderr logger the slog
+    default so packages without a logger log there. *Cost:* less detail when
+    debugging a panic.
