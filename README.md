@@ -1,8 +1,8 @@
 # wow-forever-mcp
 
-Ask Claude what to craft, flip or buy in WoW Forever.
+Ask Claude about WoW Forever: your character, items, recipes and the auction house.
 
-This MCP server connects Claude to Blizzard's WoW Forever API: auction house prices, items, recipes and your character's professions. It runs on your computer and only reads data.
+This MCP server connects Claude to Blizzard's WoW Forever API. Look up any item or recipe, check a character's gear and professions, plan what to craft, get ready for the Darkmoon Faire, or price things on the auction house. It runs on your computer and only reads data.
 
 *Unofficial. Not affiliated with Blizzard Entertainment. World of Warcraft and Battle.net are trademarks of Blizzard Entertainment, Inc.*
 
@@ -48,11 +48,27 @@ To build from source instead: `git clone` this repo and run `go build ./cmd/wow-
 
 ## Things to ask
 
-- "What's Red Dye going for on house 116, and what would 200 cost?"
+Your character:
+
+- "What is name-surname wearing, and which slot is weakest?"
+- "Which recipes does name-surname know, and how close are they to max skill?"
+
+Items and recipes:
+
+- "What does Lodestone Necklace of Intellect do?"
+- "What does a vendor charge for Red Dye?"
+- "What do I need to make Earthen Silk Slippers?"
+
+Crafting and the auction house:
+
 - "What can name-surname craft for a profit right now?"
 - "Which materials for my recipes are cheap today?"
-- "Any vendor items I can flip on the auction house?"
-- "Is it cheaper to build a Darkmoon deck or buy one?"
+- "What's Red Dye going for on house 116, and what would 200 cost?"
+- "Any vendor items I can flip?"
+
+Events:
+
+- "When is the next Darkmoon Faire, and should I build or buy a deck?"
 
 ## Settings
 
