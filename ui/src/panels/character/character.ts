@@ -63,9 +63,9 @@ function professionsView(data: Row): Node[] {
   const rows = list.map((p) => {
     const points = num(p.skill_points) ?? 0;
     const max = num(p.max_skill_points);
-    const bar = el("span", { class: "bar" });
+    const bar = el("div", { class: "bar" });
     bar.style.width = max ? `${Math.min(100, (points / max) * 100)}%` : "0%";
-    const skill = el("span", { class: "skill" }, el("span", { class: "track" }, bar), el("span", {}, max === null ? String(points) : `${points} / ${max}`));
+    const skill = el("div", { class: "skill" }, el("div", { class: "track" }, bar), el("span", {}, max === null ? String(points) : `${points} / ${max}`));
     const recipes = Array.isArray(p.known_recipes) ? p.known_recipes.length : 0;
     return [str(p.name) || NONE, skill, String(recipes)];
   });
@@ -104,20 +104,18 @@ function openingTab(data: Row): TabKey | null {
 
 const isProfile = (data: Row): boolean => num(data.level) !== null;
 
-function headerLine(profile: Row): (Node | string)[] {
+// The left part of the line under the name: level, race and class, faction, guild.
+function headerLeft(profile: Row): string {
   const level = num(profile.level);
   const base = [level === null ? "" : `Level ${level}`, str(profile.race), str(profile.class)].filter((p) => p !== "").join(" ");
+  return [base, str(profile.faction), str(profile.guild) ? `<${str(profile.guild)}>` : ""].filter((p) => p !== "").join(" · ");
+}
+
+function headerLastLogin(profile: Row): HTMLElement | null {
   const login = str(profile.last_login);
   const when = login ? new Date(login) : null;
-  const parts: (Node | string | null)[] = [
-    base || null,
-    str(profile.faction) || null,
-    str(profile.guild) ? `<${str(profile.guild)}>` : null,
-    when && !Number.isNaN(when.getTime())
-      ? el("span", { title: login }, "Last login " + when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))
-      : null,
-  ];
-  return parts.filter((p): p is Node | string => p !== null);
+  if (!when || Number.isNaN(when.getTime())) return null;
+  return el("span", { title: login }, "Last login " + when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
 }
 
 // renderCharacter draws the Character panel for wow_get_character,
@@ -166,7 +164,7 @@ export function renderCharacter(data: unknown, ctx: PanelContext): Node {
   const head = el("header", { class: "panel-head" }, title, sub);
   const drawHead = (): void => {
     title.textContent = profile ? [str(profile.name), str(profile.surname)].filter((p) => p !== "").join(" ") || slug : slug;
-    sub.replaceChildren(...(profile ? headerLine(profile).flatMap((p, i) => (i === 0 ? [p] : [" · ", p])) : []));
+    sub.replaceChildren(...(profile ? [el("span", {}, headerLeft(profile)), headerLastLogin(profile)] : []).filter((p): p is HTMLElement => p !== null));
     problem.textContent = profileError;
     if (profileError) head.append(problem);
     else problem.remove();

@@ -39,6 +39,12 @@
 .character .skill .track {
   flex: 1;
   min-width: 40px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--color-border-secondary, var(--fallback-border));
+}
+.character .skill .bar {
+  display: block;
 }
 .character .house-line {
   margin: 0 0 6px;

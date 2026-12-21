@@ -43,6 +43,16 @@ describe("renderCharacter: header", () => {
     expect(["Gear", "Professions", "Auction house"].map((l) => tab(n, l)?.textContent)).toEqual(["Gear", "Professions", "Auction house"]);
   });
 
+  it("keeps the left part of the line free of a trailing separator, with the last login apart", () => {
+    const n = mount(profile);
+    const parts = [...n.querySelectorAll(".panel-head .sub > *")];
+    expect(parts.map((p) => p.textContent?.startsWith("Last login"))).toEqual([false, true]);
+    expect(parts[0]?.textContent).toBe("Level 60 Gnome Mage · Alliance · <The Unit Testers>");
+    expect(parts[1]?.getAttribute("title")).toBe("2025-12-20T10:00:00Z");
+    const bare = mount({ ...profile, last_login: undefined, guild: "" });
+    expect([...bare.querySelectorAll(".panel-head .sub > *")].map((p) => p.textContent)).toEqual(["Level 60 Gnome Mage · Alliance"]);
+  });
+
   it("opened with equipment: one automatic wow_get_character call, Gear selected and filled", async () => {
     const call = answering();
     const n = mount(equipment, call);
@@ -111,6 +121,16 @@ describe("renderCharacter: tabs", () => {
     const rows = [...panel(n).querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent));
     expect(rows[0]).toEqual(["Tailoring", "300 / 300", "3"]);
     expect(rows[1]).toEqual(["Cooking", "75 / 150", "0"]);
+  });
+
+  it("draws the skill bar as a block element with the width of the skill", async () => {
+    const n = mount(profile);
+    tab(n, "Professions").click();
+    await vi.waitFor(() => expect(panel(n).textContent).toContain("Tailoring"));
+    const bars = [...panel(n).querySelectorAll<HTMLElement>(".skill .track > .bar")];
+    expect(bars.map((b) => b.tagName)).toEqual(["DIV", "DIV"]);
+    expect(bars.map((b) => b.style.width)).toEqual(["100%", "50%"]);
+    expect(panel(n).querySelector(".skill .track")?.tagName).toBe("DIV");
   });
 
   it("shows the house, its label, the neutral alternative, note and keep_it", async () => {
