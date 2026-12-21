@@ -223,7 +223,7 @@ func TestDefaultHouse(t *testing.T) {
 	wantOK(t, "default house", call(t, cs, "wow_get_auction_prices", map[string]any{"item_ids": []int{1001}}), "House 116")
 }
 
-var allTools = append(append([]string{}, phase1Tools...), phase2Tools...)
+var allTools = append(append(append([]string{}, phase1Tools...), phase2Tools...), "wow_holidays")
 
 func seq(n int) []int {
 	out := make([]int, n)

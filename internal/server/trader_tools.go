@@ -226,18 +226,26 @@ func (h *handlers) vendorFlips(ctx context.Context, in flipsIn) (*wow.VendorFlip
 		orDash(strings.Join(parts, "; "))), nil
 }
 
+// parseToday reads an optional YYYY-MM-DD date; empty means the current UTC time.
+func parseToday(s string) (time.Time, error) {
+	if s == "" {
+		return time.Now().UTC(), nil
+	}
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil || t.Year() < 2004 || t.Year() > 2100 {
+		return time.Time{}, fmt.Errorf("today must be a date as YYYY-MM-DD between 2004 and 2100 (got %q)", wow.Clean(s, 40))
+	}
+	return t, nil
+}
+
 func (h *handlers) darkmoonFaire(ctx context.Context, in faireIn) (*wow.Faire, string, error) {
 	house, err := h.house(in.HouseID)
 	if err != nil {
 		return nil, "", err
 	}
-	today := time.Now().UTC()
-	if in.Today != "" {
-		t, err := time.Parse(time.DateOnly, in.Today)
-		if err != nil || t.Year() < 2004 || t.Year() > 2100 {
-			return nil, "", fmt.Errorf("today must be a date as YYYY-MM-DD between 2004 and 2100 (got %q)", wow.Clean(in.Today, 40))
-		}
-		today = t
+	today, err := parseToday(in.Today)
+	if err != nil {
+		return nil, "", err
 	}
 	f, err := h.svc.DarkmoonFaire(ctx, ruleset(in.RulesetID), house, today)
 	if err != nil {

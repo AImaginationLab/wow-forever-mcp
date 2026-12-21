@@ -9,7 +9,7 @@ import (
 // Static game facts embedded in the binary. They are not user data and are
 // never written at run time.
 //
-//go:embed data/vendor_goods.json data/faire.json
+//go:embed data/vendor_goods.json data/faire.json data/holidays.json
 var dataFS embed.FS
 
 // VendorGood is an everyday item that NPC vendors sell without a limit.

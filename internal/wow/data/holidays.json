@@ -1,0 +1,11 @@
+[
+  { "id": "winter-veil", "name": "Feast of Winter Veil", "start": "2026-12-15", "end": "2027-01-02", "confirmed": true },
+  { "id": "lunar-festival", "name": "Lunar Festival", "start": "2027-01-30", "end": "2027-02-13", "confirmed": false },
+  { "id": "love-is-in-the-air", "name": "Love is in the Air", "start": "2027-02-07", "end": "2027-02-20", "confirmed": false },
+  { "id": "noblegarden", "name": "Noblegarden", "start": "2027-03-28", "end": "2027-04-03", "confirmed": false },
+  { "id": "childrens-week", "name": "Children's Week", "start": "2027-05-02", "end": "2027-05-09", "confirmed": false },
+  { "id": "midsummer", "name": "Midsummer Fire Festival", "start": "2027-06-21", "end": "2027-07-05", "confirmed": false },
+  { "id": "harvest-festival", "name": "Harvest Festival", "start": "2027-09-21", "end": "2027-09-28", "confirmed": false },
+  { "id": "hallows-end", "name": "Hallow's End", "start": "2027-10-18", "end": "2027-11-01", "confirmed": false },
+  { "id": "winter-veil", "name": "Feast of Winter Veil", "start": "2027-12-15", "end": "2028-01-02", "confirmed": false }
+]

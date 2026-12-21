@@ -83,6 +83,52 @@ func (h *handlers) registerPhase1(s *mcp.Server) {
 	addTool(s, h.log, "wow_get_character_equipment", "Get character equipment",
 		"Get a character's equipped items: slot, item id, name, item level, quality, stats and effects.",
 		func(sc *jsonschema.Schema) { characterProp(sc) }, h.equipment)
+
+	addTool(s, h.log, "wow_holidays", "Holidays and events",
+		"WoW Forever holidays and Darkmoon Faires that are on now or start within the next days (default 90): dates, status, days left or until start, and whether the dates are confirmed. Pure date maths over a hand-kept list; Blizzard has no holiday API. Dates marked unconfirmed are estimates.",
+		func(sc *jsonschema.Schema) {
+			intRange(sc, "days", 1, wow.MaxHolidayDays, wow.DefaultHolidayDays)
+			idProp(sc, "house_id")
+			sc.Properties["today"].Pattern = `^\d{4}-\d{2}-\d{2}$`
+		}, h.holidays)
+}
+
+type holidaysIn struct {
+	Today   string `json:"today,omitempty" jsonschema:"YYYY-MM-DD; defaults to the current date in UTC"`
+	Days    int    `json:"days,omitempty" jsonschema:"how many days ahead to list, 1-400 (default 90)"`
+	HouseID int64  `json:"house_id,omitempty" jsonschema:"optional; only echoed back (defaults to WOW_DEFAULT_HOUSE when set)"`
+}
+
+func (h *handlers) holidays(_ context.Context, in holidaysIn) (*wow.Calendar, string, error) {
+	today, err := parseToday(in.Today)
+	if err != nil {
+		return nil, "", err
+	}
+	c, err := wow.HolidayCalendar(today, orDefault(in.Days, wow.DefaultHolidayDays))
+	if err != nil {
+		return nil, "", err
+	}
+	c.HouseID = orDefault(in.HouseID, h.defaultHouse)
+	on, next := []string{}, ""
+	for _, e := range c.Events {
+		switch {
+		case e.Status == "open":
+			unit := "days"
+			if *e.DaysLeft == 1 {
+				unit = "day"
+			}
+			on = append(on, fmt.Sprintf("%s (%d %s left)", e.Name, *e.DaysLeft, unit))
+		case next == "":
+			next = fmt.Sprintf("%s on %s", e.Name, e.Start)
+		}
+	}
+	if len(on) == 0 {
+		on = append(on, "nothing")
+	}
+	if next == "" {
+		next = fmt.Sprintf("nothing in the next %d days", c.Days)
+	}
+	return c, fmt.Sprintf("On now: %s. Next: %s.", strings.Join(on, ", "), next), nil
 }
 
 func (h *handlers) findHouse(ctx context.Context, in characterIn) (*wow.HouseMatch, string, error) {
