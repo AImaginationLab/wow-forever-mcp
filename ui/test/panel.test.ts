@@ -23,7 +23,7 @@ vi.mock("@modelcontextprotocol/ext-apps", () => ({
   applyHostFonts: vi.fn(),
 }));
 
-import { errorText, startPanel } from "../src/shared/panel";
+import { errorText, rejectionText, startPanel } from "../src/shared/panel";
 
 const text = () => document.body.textContent ?? "";
 
@@ -79,6 +79,17 @@ describe("startPanel", () => {
     });
     state.app?.ontoolresult?.({ content: [], structuredContent: {} });
     expect(text()).toBe("Something went wrong.");
+  });
+});
+
+describe("rejectionText", () => {
+  it("uses an Error's message or a string, and falls back for anything else", () => {
+    expect(rejectionText(new Error("host said no"))).toBe("host said no");
+    expect(rejectionText("plain text")).toBe("plain text");
+    expect(rejectionText(new Error(""))).toBe("Something went wrong.");
+    expect(rejectionText("")).toBe("Something went wrong.");
+    expect(rejectionText({ code: 1 })).toBe("Something went wrong.");
+    expect(rejectionText(undefined)).toBe("Something went wrong.");
   });
 });
 

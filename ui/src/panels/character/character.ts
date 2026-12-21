@@ -1,11 +1,10 @@
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { isRecord, num, records, str, type Row } from "../../shared/data";
 import { el } from "../../shared/dom";
-import { errorText, type PanelContext } from "../../shared/panel";
+import { errorText, rejectionText, type PanelContext } from "../../shared/panel";
 import { qualityClass } from "../../shared/quality";
 
 const NONE = "—";
-const FALLBACK = "Something went wrong.";
 
 type TabKey = "gear" | "professions" | "house";
 
@@ -14,12 +13,6 @@ const tabs: { key: TabKey; label: string; tool: string }[] = [
   { key: "professions", label: "Professions", tool: "wow_get_character_professions" },
   { key: "house", label: "Auction house", tool: "wow_find_auction_house" },
 ];
-
-function rejectionText(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  if (typeof err === "string" && err) return err;
-  return FALLBACK;
-}
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 

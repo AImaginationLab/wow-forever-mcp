@@ -24,6 +24,13 @@ export function errorText(result: CallToolResult): string {
   return FALLBACK;
 }
 
+// The text to show for a call that was rejected or threw.
+export function rejectionText(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === "string" && err) return err;
+  return FALLBACK;
+}
+
 function applyHost(ctx: McpUiHostContext | undefined): void {
   if (!ctx) return;
   if (ctx.theme) applyDocumentTheme(ctx.theme);

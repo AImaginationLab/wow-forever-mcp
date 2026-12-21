@@ -3,16 +3,9 @@ import { isRecord, num, records, str, type Row } from "../../shared/data";
 import { calendarDate, dateRange, dayCount } from "../../shared/dates";
 import { el } from "../../shared/dom";
 import { renderFaire } from "../../shared/faire";
-import { errorText, type PanelContext } from "../../shared/panel";
+import { errorText, rejectionText, type PanelContext } from "../../shared/panel";
 
-const FALLBACK = "Something went wrong.";
 const ASK = "Ask Claude to choose your auction house to see the Faire plan.";
-
-function rejectionText(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  if (typeof err === "string" && err) return err;
-  return FALLBACK;
-}
 
 const isFaire = (e: Row): boolean => str(e.id) === "darkmoon-faire";
 
@@ -56,7 +49,7 @@ export function renderHolidays(data: unknown, ctx: PanelContext): Node {
     if (!inflight) {
       let call: Promise<CallToolResult>;
       try {
-        call = ctx.call("wow_darkmoon_faire", { house_id: house, today });
+        call = ctx.call("wow_darkmoon_faire", today ? { house_id: house, today } : { house_id: house });
       } catch (err) {
         call = Promise.reject(err);
       }

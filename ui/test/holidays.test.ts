@@ -143,6 +143,15 @@ describe("renderHolidays: Faire plan", () => {
     expect(row.querySelector("table")).not.toBeNull();
   });
 
+  it("leaves today out of the call when the calendar has none", () => {
+    const { today: _today, ...noToday } = holidays;
+    const call = vi.fn<Call>().mockResolvedValue(ok(faire));
+    const n = mount(noToday, call);
+    planButtons(n)[0]!.click();
+    expect(call).toHaveBeenCalledWith("wow_darkmoon_faire", { house_id: 116 });
+    expect(Object.keys(call.mock.calls[0]![1])).toEqual(["house_id"]);
+  });
+
   it("collapses and reopens the plan without another call", async () => {
     const call = vi.fn<Call>().mockResolvedValue(ok(faire));
     const n = mount(holidays, call);

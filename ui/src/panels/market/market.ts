@@ -4,12 +4,11 @@ import { renderDepth } from "../../shared/depth";
 import { el } from "../../shared/dom";
 import { panelHeader } from "../../shared/header";
 import { moneyCopper, moneyText } from "../../shared/money";
-import { errorText, type PanelContext } from "../../shared/panel";
+import { errorText, rejectionText, type PanelContext } from "../../shared/panel";
 import { qualityClass } from "../../shared/quality";
 import { sortableTable, type Column } from "../../shared/table";
 
 const NONE = "—";
-const FALLBACK = "Something went wrong.";
 
 type Layout = {
   key: "deals" | "flips" | "crafts" | "materials";
@@ -160,12 +159,6 @@ function footer(data: Row): HTMLElement | null {
     warning ? el("p", { class: "warning" }, warning) : null,
     ...notes.map((n) => el("p", { class: "note" }, n)),
   );
-}
-
-function rejectionText(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  if (typeof err === "string" && err) return err;
-  return FALLBACK;
 }
 
 function depthResult(result: CallToolResult): Node {
