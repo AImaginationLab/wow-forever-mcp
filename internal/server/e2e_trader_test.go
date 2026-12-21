@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"flag"
+	"os"
 	"strings"
 	"testing"
 
@@ -248,5 +250,62 @@ func TestLegacyInitializeClient(t *testing.T) {
 	list, err := mcp.CallCustomMethod[*skillsListParams, *skillsListResult](ctx, cs, "skills/list", &skillsListParams{})
 	if err != nil || len(list.Skills) != 5 {
 		t.Errorf("skills/list on a legacy session: %v", err)
+	}
+}
+
+var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/summaries.golden")
+
+// goldenCalls is one call per tool; the summaries must not change when
+// fields are added to the structured results.
+var goldenCalls = map[string]map[string]any{
+	"wow_list_auction_houses":       nil,
+	"wow_search_items":              {"query": "testcloth", "limit": 5},
+	"wow_get_item":                  {"item_id": 1001},
+	"wow_get_recipe":                {"recipe_id": 501},
+	"wow_get_auction_prices":        {"item_ids": []int{1001, 1002, 4242}},
+	"wow_get_character":             {"character": blizzardtest.Character},
+	"wow_get_character_professions": {"character": blizzardtest.Character},
+	"wow_get_character_equipment":   {"character": blizzardtest.Character},
+	"wow_find_auction_house":        {"character": blizzardtest.Character},
+	"wow_price_recipe":              {"recipe_id": 501},
+	"wow_character_crafts":          {"character": blizzardtest.Character},
+	"wow_market_depth":              {"item_id": 1001, "quantity": 15},
+	"wow_find_deals":                {"min_profit_copper": 0},
+	"wow_vendor_flips":              {"limit": 5},
+	"wow_darkmoon_faire":            {"today": "2026-12-20"},
+	"wow_profession_materials":      {"character": blizzardtest.Character},
+	"wow_holidays":                  {"today": "2026-12-21"},
+}
+
+func TestSummariesUnchanged(t *testing.T) {
+	cs, _ := connect(t, blizzardtest.House)
+	var b strings.Builder
+	for _, name := range allTools {
+		args, ok := goldenCalls[name]
+		if !ok {
+			t.Fatalf("no golden call for tool %s", name)
+		}
+		res := call(t, cs, name, args)
+		if res.IsError || len(res.Content) == 0 {
+			t.Fatalf("%s: %s", name, text(res))
+		}
+		tc, ok := res.Content[0].(*mcp.TextContent)
+		if !ok {
+			t.Fatalf("%s: first content is not text", name)
+		}
+		b.WriteString(name + "\t" + strings.ReplaceAll(tc.Text, "\n", "\\n") + "\n")
+	}
+	const path = "testdata/summaries.golden"
+	if *updateGolden {
+		if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(want) != b.String() {
+		t.Errorf("summaries changed.\nwant:\n%s\ngot:\n%s", want, b.String())
 	}
 }
