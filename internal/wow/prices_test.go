@@ -132,3 +132,25 @@ func TestAuctionSnapshotMalformed(t *testing.T) {
 		t.Error("truncated snapshot accepted")
 	}
 }
+
+func TestStaleSnapshotOnRefreshFailure(t *testing.T) {
+	s, fake := newService(t)
+	ctx := context.Background()
+	clock := time.Now()
+	var mu sync.Mutex
+	s.now = func() time.Time { mu.Lock(); defer mu.Unlock(); return clock }
+	if _, err := s.AuctionPrices(ctx, 1, 116, []int64{1001}); err != nil {
+		t.Fatal(err)
+	}
+	fake.Handle(commodities, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadRequest) })
+	mu.Lock()
+	clock = clock.Add(10 * time.Minute)
+	mu.Unlock()
+	p, err := s.AuctionPrices(ctx, 1, 116, []int64{1001})
+	if err != nil {
+		t.Fatalf("a failed refresh with a cached snapshot must not fail: %v", err)
+	}
+	if p.Items[0].Cheapest.Copper != 100 || len(p.Notes) != 1 || !strings.Contains(p.Notes[0], "older cached snapshot") {
+		t.Errorf("stale result: %+v notes %v", p.Items[0], p.Notes)
+	}
+}
