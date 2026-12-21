@@ -24,11 +24,15 @@ var panels embed.FS
 
 // ToolPanels maps a tool to the panel that shows its result.
 var ToolPanels = map[string]string{
-	"wow_find_deals":           "market",
-	"wow_vendor_flips":         "market",
-	"wow_character_crafts":     "market",
-	"wow_profession_materials": "market",
-	"wow_market_depth":         "depth",
+	"wow_find_deals":                "market",
+	"wow_vendor_flips":              "market",
+	"wow_character_crafts":          "market",
+	"wow_profession_materials":      "market",
+	"wow_market_depth":              "depth",
+	"wow_get_character":             "character",
+	"wow_get_character_equipment":   "character",
+	"wow_get_character_professions": "character",
+	"wow_find_auction_house":        "character",
 }
 
 // URI is a panel's resource URI.
