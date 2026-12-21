@@ -1,62 +1,32 @@
 # wow-forever-mcp
 
-A local [Model Context Protocol](https://modelcontextprotocol.io) server, written
-in Go, that gives an AI assistant **read-only** access to **World of Warcraft
-Forever** data from Blizzard's official Battle.net API: items and recipes,
-auction house prices per house, and public character profiles.
+An MCP server for World of Warcraft Forever. It lets Claude (or any MCP client) look up items, recipes, auction house prices and characters through Blizzard's official API, and answer trader questions like "what should I craft tonight?"
 
-It also ships trader tools (recipe profit, market depth, deals, vendor flips,
-the Darkmoon Faire) and guided workflows as Agent Skills and MCP prompts.
+It runs locally over stdio, only reads data, and doesn't save anything to disk.
 
-It runs on your machine over stdio, talks only to Blizzard, and keeps nothing
-on disk.
+*Unofficial. Not affiliated with Blizzard Entertainment. World of Warcraft and Battle.net are trademarks of Blizzard Entertainment, Inc.*
 
-> **Unofficial; not affiliated with Blizzard Entertainment.** World of Warcraft
-> and Battle.net are trademarks of Blizzard Entertainment, Inc. This project
-> uses Blizzard's public API under its terms and needs your own API client.
+## Quick start
 
-## Get API credentials
+1. Create an API client at [develop.battle.net](https://develop.battle.net/access/clients) (any name, no redirect URL) and copy its client id and secret.
+2. Install (Go 1.26+):
 
-1. Sign in at [develop.battle.net](https://develop.battle.net/access/clients).
-2. Create a client. Any name works; no redirect URL is needed.
-3. Copy the **client id** and **client secret**. Keep the secret private.
+   ```sh
+   go install github.com/AImaginationLab/wow-forever-mcp/cmd/wow-forever-mcp@latest
+   ```
 
-## Install
+3. Add it to Claude Code:
 
-With Go 1.26 or newer:
+   ```sh
+   claude mcp add wow-forever \
+     -e BLIZZARD_CLIENT_ID=your-client-id \
+     -e BLIZZARD_CLIENT_SECRET=your-client-secret \
+     -- wow-forever-mcp
+   ```
 
-```sh
-go install github.com/AImaginationLab/wow-forever-mcp/cmd/wow-forever-mcp@latest
-```
+   If `wow-forever-mcp` isn't on your `PATH`, use the full path, e.g. `$(go env GOPATH)/bin/wow-forever-mcp`.
 
-Or build from source:
-
-```sh
-git clone https://github.com/AImaginationLab/wow-forever-mcp
-cd wow-forever-mcp
-go build -o wow-forever-mcp ./cmd/wow-forever-mcp
-```
-
-`wow-forever-mcp -version` prints the version.
-
-## Set up a client
-
-### Claude Code
-
-```sh
-claude mcp add wow-forever \
-  -e BLIZZARD_CLIENT_ID=your-client-id \
-  -e BLIZZARD_CLIENT_SECRET=your-client-secret \
-  -e WOW_REGION=us \
-  -- wow-forever-mcp
-```
-
-Use the full path to the binary if it is not on your `PATH` (for example
-`$(go env GOPATH)/bin/wow-forever-mcp`).
-
-### Claude Desktop
-
-Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config):
+For Claude Desktop, add this to `claude_desktop_config.json` (Settings → Developer → Edit Config):
 
 ```json
 {
@@ -65,202 +35,103 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
       "command": "/full/path/to/wow-forever-mcp",
       "env": {
         "BLIZZARD_CLIENT_ID": "your-client-id",
-        "BLIZZARD_CLIENT_SECRET": "your-client-secret",
-        "WOW_REGION": "us"
+        "BLIZZARD_CLIENT_SECRET": "your-client-secret"
       }
     }
   }
 }
 ```
 
-Client config files store the secret in plain text. Give this server its own
-API client, so you can revoke it alone, and prefer your client's secret store
-where it has one.
+These config files keep the secret in plain text, so give this server its own API client that you can revoke on its own.
 
-## Configuration
+To build from source instead: `git clone` this repo and run `go build ./cmd/wow-forever-mcp`.
 
-Environment variables only: there are no config files, and secrets are never
-accepted as flags (flags are visible in `ps`).
+## Things to ask
 
-| Variable | Required | Default | Meaning |
-| --- | --- | --- | --- |
-| `BLIZZARD_CLIENT_ID` | yes | | API client id |
-| `BLIZZARD_CLIENT_SECRET` | yes | | API client secret |
-| `WOW_REGION` | no | `us` | `us` or `eu` |
-| `WOW_DEFAULT_HOUSE` | no | | auction house id used when a tool call gives none |
-| `WOW_MAX_REQUESTS_PER_SECOND` | no | `5` | clamped to 1-50 |
-| `WOW_MAX_REQUESTS_PER_HOUR` | no | `3000` | rolling hour, clamped to 1-30000 |
-| `WOW_LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error` (logs go to stderr) |
+- "What's Red Dye going for on house 116, and what would 200 cost?"
+- "What can name-surname craft for a profit right now?"
+- "Which materials for my recipes are cheap today?"
+- "Any vendor items I can flip on the auction house?"
+- "Is it cheaper to build a Darkmoon deck or buy one?"
 
-If a required variable is missing the server exits with a message naming it
-(never its value).
+## Settings
+
+Everything is set with environment variables. Secrets are never accepted as command-line flags, because flags show up in `ps`.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `BLIZZARD_CLIENT_ID` | required | your API client id |
+| `BLIZZARD_CLIENT_SECRET` | required | your API client secret |
+| `WOW_REGION` | `us` | `us` or `eu` |
+| `WOW_DEFAULT_HOUSE` | none | auction house to use when a question doesn't name one |
+| `WOW_MAX_REQUESTS_PER_SECOND` | `5` | 1 to 50 |
+| `WOW_MAX_REQUESTS_PER_HOUR` | `3000` | 1 to 30,000 |
+| `WOW_LOG_LEVEL` | `info` | logs go to stderr |
 
 ## Tools
 
-All tools are read-only and annotated `readOnlyHint: true`,
-`destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`. Each
-returns `structuredContent` that matches its `outputSchema`, plus a short text
-summary and the same JSON as text. Prices are copper integers with a readable
-`"1g 23s 45c"` form (100 copper = 1 silver, 100 silver = 1 gold).
+| Tool | What it does |
+| --- | --- |
+| `wow_list_auction_houses` | Lists the auction houses (id, name, faction) |
+| `wow_search_items` | Finds items by name, best match first |
+| `wow_get_item` | Item details, stats and vendor prices |
+| `wow_get_recipe` | A recipe's materials and what it makes |
+| `wow_get_auction_prices` | Cheapest, market and median price and quantity listed, for up to 25 items |
+| `wow_get_character` | Level, class, race, faction, guild |
+| `wow_get_character_professions` | Skill levels and known recipes |
+| `wow_get_character_equipment` | Equipped gear with item levels and stats |
+| `wow_price_recipe` | Cost, value after the auction cut, and profit for a recipe |
+| `wow_character_crafts` | A character's recipes ranked by profit right now |
+| `wow_profession_materials` | The materials a character's recipes use, with prices and deals |
+| `wow_market_depth` | The price ladder for an item, the cost to buy N, and a price to list at |
+| `wow_find_deals` | Items listed well below their market price |
+| `wow_vendor_flips` | Everyday vendor goods that sell for more on the auction house |
+| `wow_darkmoon_faire` | Next Faire dates, build-or-buy for each deck, and cost per ticket |
 
-| Tool | What it returns | Example arguments |
-| --- | --- | --- |
-| `wow_list_auction_houses` | house id, name, faction, unofficial realm type | `{"ruleset_id": 1}` |
-| `wow_search_items` | up to 25 items, best name match first: id, name, quality, item level, class | `{"query": "linen cloth", "limit": 5}` |
-| `wow_get_item` | details, stats, effects, vendor buy price per item, vendor stack size, vendor sell price | `{"item_id": 2589}` |
-| `wow_get_recipe` | reagents, crafted item, crafted quantity | `{"recipe_id": 1234}` (ids from `wow_get_character_professions`) |
-| `wow_get_auction_prices` | per item: cheapest, market and quantity-weighted median unit price, quantity, auctions, snapshot time | `{"item_ids": [2589, 2996], "house_id": 116}` |
-| `wow_get_character` | level, class, race, faction, guild, last login | `{"character": "name-surname"}` |
-| `wow_get_character_professions` | skills (points/max) and known recipes | `{"character": "name-surname"}` |
-| `wow_get_character_equipment` | slot, item, item level, quality, stats | `{"character": "name-surname"}` |
+Characters are written as `name-surname`, since WoW Forever has no realms. Blizzard's API doesn't expose bags, bank, gold or mail, so neither does this server.
 
-Characters are written `name-surname` (WoW Forever has no realms). The API has
-no bags, bank, gold or mail, so neither does this server.
+### How prices work
 
-Invalid input, unknown ids and API problems come back as tool errors
-(`isError: true`) with a message that says what to do next.
+Prices come from Blizzard's hourly auction house snapshots and are shown as copper plus a readable form like `1g 23s 45c`.
 
-### Auction houses
+- **Each house is its own market.** Two Horde houses can have very different prices.
+- **Market price** is the price you'd reach after buying the cheapest 5% of what's listed, so one or two oddly cheap listings don't skew it.
+- **Cost to buy** finds the cheapest way to get N units. Commodities can be bought one at a time, but other auctions must be bought whole, so you may end up with a few extra (the result says so).
+- **Profit** always takes off the auction house's 5% cut.
+- **Missing prices stay missing.** If something isn't listed, profit is left empty with a reason rather than guessed.
 
-`wow_list_auction_houses` lists a ruleset's houses (1 PvP, 2 Normal,
-3 Roleplay, 15 Roleplay PvP). **Each house is a separate market**: the same
-item can have very different prices and quantities on two Horde houses.
+The realm type shown for each house comes from a community mapping Blizzard hasn't confirmed, so treat it as a hint. Faire dates are calculated from the usual schedule and marked as estimates. The vendor list in [`internal/wow/data/vendor_goods.json`](internal/wow/data/vendor_goods.json) is hand-kept; fixes welcome.
 
-The tool also gives a realm type per house from a **community mapping that
-Blizzard has not confirmed** (alliance/horde/blackwater: PvP 110/113/116,
-Normal 111/114/117, reserved and empty 112/115/118, Roleplay 119/120/121,
-RP-PvP 123/124/125). Treat it as a hint.
+Deals can be wrong or bait, so check in game before you buy.
 
-Prices come from Blizzard's hourly snapshots of commodities and regular
-auctions. A regular auction's unit price is its buyout divided by its
-quantity; bid-only auctions are left out. The **market price** is the unit
-price at which the cheapest 5% of listed units are used up, so a few one-off
-cheap listings do not distort it.
+### Why it keeps nothing
 
-## Trader tools
-
-Seven tools turn the hourly snapshots into decisions. They share one order
-book: every listing (commodities plus regular auctions) at its unit price,
-sorted and merged into price tiers.
-
-- **Market price**: the unit price at which the cheapest 5% of listed units
-  are used up, so a few one-off cheap listings cannot inflate a profit.
-- **Cost to buy N**: the cheapest way to get N units. Commodities can be
-  bought unit by unit, but a regular auction is bought whole at its buyout, so
-  a single cheaper unit can beat a big cheap lot, and the units bought can
-  exceed N (the output says so). `short_by` says how many units are missing
-  when too few are listed.
-- **After the cut**: every sale is counted after the auction house's 5% cut.
-- **Unknown is never 0**: a missing price makes the profit `null`, with a
-  reason, instead of a guess.
-
-| Tool | What it answers | Example arguments |
-| --- | --- | --- |
-| `wow_price_recipe` | Reagent costs, product value after the cut, profit and margin for N crafts | `{"recipe_id": 1234, "house_id": 116, "crafts": 5}` |
-| `wow_character_crafts` | A character's known recipes ranked by profit per craft, with product liquidity | `{"character": "name-surname", "house_id": 116, "limit": 10}` |
-| `wow_market_depth` | Price tiers, cost to buy a quantity, and a list price 1c under the market | `{"item_id": 2589, "house_id": 116, "quantity": 200}` |
-| `wow_find_deals` | Items listed at or below 70% of their market price, and the relist profit | `{"house_id": 116, "min_profit_copper": 50000}` |
-| `wow_vendor_flips` | Everyday vendor goods that sell for more on the auction house | `{"house_id": 116}` |
-| `wow_darkmoon_faire` | The next Faire's dates, deck verdicts (Build / Buy the deck / No profit after the 5% AH cut) and cost per ticket | `{"house_id": 116}` |
-| `wow_profession_materials` | The reagents a character's recipes use, with prices, usage and deals | `{"character": "name-surname", "house_id": 116}` |
-
-Notes:
-
-- `wow_character_crafts` and `wow_profession_materials` look up up to 200
-  recipes. The first call can take a while under the rate limits; the static
-  data is then cached in memory for 24 hours. Every multi-lookup call stops at
-  90 seconds, or after 5 failed lookups in a row, and returns what it has with
-  a note; calling again continues from the cache.
-- `wow_find_deals` reads only the snapshot already fetched for the house, with
-  no per-item requests (names are looked up for the returned items only).
-  **Listings can be wrong or bait; check in game before buying.**
-- `wow_vendor_flips` uses a curated list of about 60 everyday goods (dyes,
-  vials, threads, flux, spices...) in
-  [`internal/wow/data/vendor_goods.json`](internal/wow/data/vendor_goods.json).
-  The list is community maintained: corrections are welcome.
-- Darkmoon Faire dates are computed (setup on the first Friday of the month,
-  open the following Monday to Sunday, Elwynn Forest in odd months and
-  Mulgore in even months) and labelled "estimated (community schedule)".
-
-### Why stateless
-
-Every answer is computed from Blizzard's live data when you ask. The server
-keeps no files, database, history or user data; the only memory is a
-process-lifetime cache that protects the rate limits. So there is nothing to
-back up, leak or clean up, and two people running it get the same answers
-from the same data. The trade-off: there is no sales history, so "market
-price" describes the listings now, not what actually sold.
+Every answer is worked out from Blizzard's data at the moment you ask. Nothing is written to disk and there's no history, so there's nothing to back up or leak. The catch: without history, "market price" describes what's listed now, not what has actually sold.
 
 ## Skills and prompts
 
-Four guided workflows chain the tools and explain how to read the numbers:
+Four ready-made workflows chain the tools together:
 
-| Skill / prompt | Flow |
-| --- | --- |
-| `wow-crafting-advisor` | `wow_character_crafts` → `wow_price_recipe` for the top picks → `wow_market_depth` on the products → a short plan |
-| `wow-material-shopper` | `wow_profession_materials` → `wow_market_depth` for the deals worth buying |
-| `wow-deal-hunter` | `wow_find_deals` + `wow_vendor_flips` → depth checks |
-| `wow-faire-prep` | `wow_darkmoon_faire` → depth on the best deck and turn-ins |
+- `wow-crafting-advisor`: what to craft and where to sell it
+- `wow-material-shopper`: which materials to stock up on
+- `wow-deal-hunter`: underpriced listings and vendor flips
+- `wow-faire-prep`: getting ready for the Darkmoon Faire
 
-They are available three ways:
+They come as MCP prompts, as Agent Skills you can copy into Claude Code (`cp -R skills/wow-* ~/.claude/skills/`), and through the MCP Skills extension for clients that support it.
 
-- **Agent Skills in this repo**: [`skills/<name>/SKILL.md`](skills). For Claude
-  Code, copy them into your skills folder:
+## Rate limits
 
-  ```sh
-  cp -R skills/wow-* ~/.claude/skills/
-  ```
+Blizzard allows 36,000 requests an hour per client. This server stays far below that: 5 a second and 3,000 an hour by default. Results are cached in memory (game data for a day, characters for 5 minutes, auction snapshots until Blizzard publishes a new one), and failed requests are retried at most twice. Big lookups stop after 90 seconds and return what they have.
 
-- **Over MCP, through the official Skills extension**
-  (`io.modelcontextprotocol/skills`, SEP-2640): the server implements
-  `skills/list` and `skills/get` and serves each `SKILL.md` as a
-  `skill://<name>/SKILL.md` resource with a SHA-256 manifest. Hosts that support
-  the extension can load them directly.
-- **As MCP prompts** with the same names, for clients without skills support.
-  The `house_id` argument offers completion from the house list (cached); item
-  names are not completed, since that would cost a request per keystroke.
+## Security
 
-## Rate limits and caching
+- Runs over stdio only, with no network port.
+- Your secret and access token stay in memory and are never logged or returned.
+- It only ever connects to `oauth.battle.net` and `{us,eu}.api.blizzard.com`. Tools can't be pointed at another URL.
+- Input is validated, lists are capped, and response sizes are limited.
+- Dependencies are just the official MCP Go SDK and its JSON Schema library. CI runs `go vet`, the race detector and `govulncheck`.
 
-- Blizzard allows 36,000 requests an hour and 100 a second per client. This
-  server stays well below: by default 5 a second (token bucket) and 3,000 in
-  any rolling hour. Every HTTP attempt counts, including token requests and
-  retries.
-- Over the hourly cap a call fails at once with a clear message; a call waits
-  at most 5 seconds for a per-second slot. Nothing queues without limit.
-- 429 and 5xx answers are retried at most twice with jittered backoff,
-  honouring `Retry-After`; a 401 refreshes the token once.
-- Identical concurrent requests share one HTTP call, and a cancelled call
-  starts no new requests.
-- "Not found" answers are cached too (1 hour for static data, 1 minute for
-  profiles), so unknown ids and the namespace fallback are not requested again.
-- Caches live in memory only and have byte budgets: static data (items,
-  recipes, search, house lists) for up to 24 hours, profiles for 5 minutes, and auction snapshots
-  per house until Blizzard's `Last-Modified` changes (checked with
-  `If-Modified-Since` at most every 5 minutes).
-
-## Security model
-
-- **stdio only.** No network listener. stdout carries only MCP JSON-RPC
-  messages; logs go to stderr.
-- **Secrets.** The client secret and access token live in memory only, are
-  never logged or returned, and are scrubbed from error messages. The token is
-  sent only in the `Authorization` header.
-- **No SSRF.** The server contacts only `https://oauth.battle.net` and
-  `https://{us|eu}.api.blizzard.com`. Tools never accept a URL or path, any
-  other host is blocked, redirects are refused, and paths are built from
-  validated values with URL escaping. Every request has a timeout.
-- **Input validation.** Ids must be positive 32-bit integers, characters must
-  be `name-surname` with letters only, and every list is capped. Bad input
-  returns a tool error explaining the fix.
-- **Size caps.** Responses are capped (2 MiB for JSON, 64 MiB for auction
-  snapshots, which are decoded as a stream).
-- **Supply chain.** Dependencies: the official MCP Go SDK and its JSON Schema
-  library. CI runs `gofmt`, `go vet`, `go test -race` and `govulncheck` with
-  read-only permissions and actions pinned to commit SHAs.
-
-See [DESIGN.md](DESIGN.md) for details and [SECURITY.md](SECURITY.md) to
-report a vulnerability.
+More detail is in [DESIGN.md](DESIGN.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ### Prompt injection
 
@@ -273,24 +144,17 @@ should treat them as player-written text.
 
 ## Privacy
 
-No telemetry, no analytics, no files. The server talks only to Blizzard's API,
-and only when a tool is called or when your client asks for `house_id`
-completions on a prompt (that fetches the house list, then caches it for an
-hour). Character lookups use Blizzard's public profile data.
+No telemetry and no files. The server only talks to Blizzard's API, and only when you use a tool (or when your client asks for house suggestions on a prompt).
 
 ## Development
 
 ```sh
 go test -race ./...
 go vet ./...
-gofmt -l .
-go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 ```
 
-Tests run against an in-process fake of the Blizzard API with synthetic data,
-so they need no credentials and make no network calls. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
+Tests use a fake Blizzard API with made-up data, so they need no credentials or network. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 AImaginationLab
+[MIT](LICENSE)
