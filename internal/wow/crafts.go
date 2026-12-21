@@ -13,6 +13,7 @@ type CraftRank struct {
 	Product         string   `json:"product,omitempty"`
 	ProductListed   int64    `json:"product_listed" jsonschema:"units of the product listed now: a liquidity hint"`
 	Cost            *Money   `json:"cost,omitempty"`
+	ProductItemID   int64    `json:"product_item_id,omitempty"`
 	RevenueAfterCut *Money   `json:"revenue_after_cut,omitempty"`
 	Profit          *Money   `json:"profit,omitempty" jsonschema:"for one craft; null when unknown"`
 	MarginPct       *float64 `json:"margin_pct,omitempty"`
@@ -24,6 +25,8 @@ type CraftRank struct {
 type Crafts struct {
 	Character         string      `json:"character"`
 	HouseID           int64       `json:"house_id"`
+	HouseLabel        string      `json:"house_label,omitempty" jsonschema:"faction and realm type of the house"`
+	SnapshotTime      string      `json:"snapshot_time,omitempty" jsonschema:"newest snapshot Last-Modified (RFC 3339)"`
 	Crafts            []CraftRank `json:"crafts" jsonschema:"best profit first; unknown profit last"`
 	RecipesConsidered int         `json:"recipes_considered"`
 	RecipesSkipped    int         `json:"recipes_skipped" jsonschema:"known recipes over max_recipes, not priced"`
@@ -70,14 +73,14 @@ func (s *Service) CharacterCrafts(ctx context.Context, character string, ruleset
 	if err != nil {
 		return nil, err
 	}
-	out := &Crafts{Character: slug, HouseID: houseID, Crafts: []CraftRank{}, RecipesConsidered: considered,
+	out := &Crafts{Character: slug, HouseID: houseID, HouseLabel: HouseLabel(houseID), SnapshotTime: m.newestSnapshot(), Crafts: []CraftRank{}, RecipesConsidered: considered,
 		RecipesSkipped: skipped, Notes: append(m.notes, notes...)}
 	ranks := make([]CraftRank, 0, len(recipes))
 	for _, r := range recipes {
 		p := m.priceRecipe(r, 1)
 		cr := CraftRank{RecipeID: r.ID, Name: r.Name, Cost: p.Cost, RevenueAfterCut: p.RevenueAfterCut, Profit: p.Profit, MarginPct: p.MarginPct}
 		if p.Product != nil {
-			cr.Product, cr.ProductListed = p.Product.Name, p.Product.Listed
+			cr.Product, cr.ProductListed, cr.ProductItemID = p.Product.Name, p.Product.Listed, p.Product.ItemID
 		}
 		if p.Profit == nil && len(p.Reasons) > 0 {
 			cr.Reason = p.Reasons[0]
@@ -122,6 +125,8 @@ type Material struct {
 type Materials struct {
 	Character         string     `json:"character"`
 	HouseID           int64      `json:"house_id"`
+	HouseLabel        string     `json:"house_label,omitempty" jsonschema:"faction and realm type of the house"`
+	SnapshotTime      string     `json:"snapshot_time,omitempty" jsonschema:"newest snapshot Last-Modified (RFC 3339)"`
 	Materials         []Material `json:"materials" jsonschema:"deals first, then the most used"`
 	RecipesConsidered int        `json:"recipes_considered"`
 	RecipesSkipped    int        `json:"recipes_skipped"`
@@ -178,6 +183,6 @@ func (s *Service) ProfessionMaterials(ctx context.Context, character string, rul
 		}
 		return cmp.Or(cmp.Compare(b.UsedBy, a.UsedBy), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ItemID, b.ItemID))
 	})
-	return &Materials{Character: slug, HouseID: houseID, Materials: mats[:min(limit, len(mats))],
+	return &Materials{Character: slug, HouseID: houseID, HouseLabel: HouseLabel(houseID), SnapshotTime: m.newestSnapshot(), Materials: mats[:min(limit, len(mats))],
 		RecipesConsidered: considered, RecipesSkipped: skipped, Notes: append(m.notes, notes...)}, nil
 }

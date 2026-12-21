@@ -309,3 +309,58 @@ func TestSummariesUnchanged(t *testing.T) {
 		t.Errorf("summaries changed.\nwant:\n%s\ngot:\n%s", want, b.String())
 	}
 }
+
+// panelFieldsRequests is the fake server's request count after the calls in
+// TestPanelFields. It was measured before the panel fields existed: the
+// fields add no Blizzard requests.
+const panelFieldsRequests = 174
+
+func TestPanelFields(t *testing.T) {
+	cs, fake := connect(t, blizzardtest.House)
+	c := blizzardtest.Character
+	const label = "Blackwater · PvP"
+
+	var deals wow.Deals
+	structured(t, call(t, cs, "wow_find_deals", map[string]any{"min_profit_copper": 0}), &deals)
+	var flips wow.VendorFlips
+	structured(t, call(t, cs, "wow_vendor_flips", map[string]any{"limit": 5}), &flips)
+	var crafts wow.Crafts
+	structured(t, call(t, cs, "wow_character_crafts", map[string]any{"character": c}), &crafts)
+	var mats wow.Materials
+	structured(t, call(t, cs, "wow_profession_materials", map[string]any{"character": c}), &mats)
+	var depth wow.Depth
+	structured(t, call(t, cs, "wow_market_depth", map[string]any{"item_id": 1001}), &depth)
+	var faire wow.Faire
+	structured(t, call(t, cs, "wow_darkmoon_faire", map[string]any{"today": "2026-12-20"}), &faire)
+	t.Logf("requests: %d", fake.Total())
+
+	for name, got := range map[string]string{
+		"deals": deals.HouseLabel, "flips": flips.HouseLabel, "crafts": crafts.HouseLabel,
+		"materials": mats.HouseLabel, "depth": depth.HouseLabel, "faire": faire.HouseLabel,
+	} {
+		if got != label {
+			t.Errorf("%s house_label = %q, want %q", name, got, label)
+		}
+	}
+	for name, got := range map[string]string{
+		"deals": deals.SnapshotTime, "flips": flips.SnapshotTime, "crafts": crafts.SnapshotTime, "materials": mats.SnapshotTime,
+	} {
+		if got == "" {
+			t.Errorf("%s snapshot_time is empty", name)
+		}
+	}
+	if len(deals.Deals) == 0 {
+		t.Fatal("no deals")
+	}
+	for _, d := range deals.Deals {
+		if d.Listed < d.Units {
+			t.Errorf("deal %d: listed_quantity %d < units %d", d.ItemID, d.Listed, d.Units)
+		}
+	}
+	if len(crafts.Crafts) == 0 || crafts.Crafts[0].ProductItemID <= 0 {
+		t.Errorf("first craft lacks product_item_id: %+v", crafts.Crafts)
+	}
+	if got := fake.Total(); got != panelFieldsRequests {
+		t.Errorf("requests = %d, want %d (the fields must add none)", got, panelFieldsRequests)
+	}
+}

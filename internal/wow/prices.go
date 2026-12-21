@@ -84,5 +84,15 @@ func (m *market) snapshotTime(id int64) string {
 	return stamp(newest.modified)
 }
 
+// newestSnapshot is the newer Last-Modified of the two snapshots; empty when
+// neither has one.
+func (m *market) newestSnapshot() string {
+	newest := m.commodities.modified
+	if m.auctions.modified.After(newest) {
+		newest = m.auctions.modified
+	}
+	return stamp(newest)
+}
+
 // afterCut is a convenience for money after the auction house cut.
 func afterCut(x int64) int64 { return orderbook.AfterCut(x) }
