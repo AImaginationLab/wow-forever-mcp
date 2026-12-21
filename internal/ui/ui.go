@@ -33,6 +33,8 @@ var ToolPanels = map[string]string{
 	"wow_get_character_equipment":   "character",
 	"wow_get_character_professions": "character",
 	"wow_find_auction_house":        "character",
+	"wow_holidays":                  "holidays",
+	"wow_darkmoon_faire":            "faire",
 }
 
 // URI is a panel's resource URI.

@@ -1,0 +1,59 @@
+.faire h2,
+.holidays h2 {
+  font-size: var(--font-text-sm-size, 14px);
+  margin: 12px 0 6px;
+}
+.faire .schedule {
+  margin: 0 0 4px;
+}
+.faire td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.faire .small,
+.holidays .small,
+.holidays .note {
+  color: var(--color-text-secondary, var(--fallback-text-2));
+  font-size: var(--font-text-xs-size, 12px);
+}
+.holidays .small.error {
+  color: var(--color-text-danger, var(--fallback-danger));
+}
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-secondary, var(--fallback-border));
+  border-radius: 8px;
+  color: var(--color-text-secondary, var(--fallback-text-2));
+  font-size: var(--font-text-xs-size, 12px);
+}
+.event {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border-secondary, var(--fallback-border));
+}
+.event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.event-name {
+  font-weight: 600;
+}
+.event-when {
+  margin-left: auto;
+}
+.event-meta,
+.event-actions {
+  margin: 2px 0 0;
+}
+.event button {
+  font: inherit;
+  cursor: pointer;
+}
+.plan {
+  margin-top: 6px;
+}
+.plan[hidden] {
+  display: none;
+}
