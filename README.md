@@ -1,8 +1,12 @@
 # wow-forever-mcp
 
-Ask Claude about WoW Forever: your character, items, recipes and the auction house.
+Let Claude look things up in WoW Forever for you: what an item does, what a recipe needs, what your character has on, and what things cost on the auction house.
 
-This MCP server connects Claude to Blizzard's WoW Forever API. Look up any item or recipe, check a character's gear and professions, plan what to craft, get ready for the Darkmoon Faire, or price things on the auction house. It runs on your computer and only reads data.
+> **You:** What can my character craft for a profit right now?
+>
+> **Claude:** Green Linen Bracers are your best bet: about 9s 47c profit each after the auction house cut, with 85 listed. Heavy Linen Gloves are next at 2s each.
+
+It's a small server you run on your own computer. It reads Blizzard's official WoW Forever API with your own free API key and never changes anything.
 
 *Unofficial. Not affiliated with Blizzard Entertainment. World of Warcraft and Battle.net are trademarks of Blizzard Entertainment, Inc.*
 
