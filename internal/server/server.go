@@ -10,6 +10,7 @@ import (
 	"math"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/AImaginationLab/wow-forever-mcp/internal/wow"
@@ -71,6 +72,7 @@ func New(opts Options) *mcp.Server {
 			}
 		},
 	})
+	s.AddReceivingMiddleware(recoverPanics(logger))
 	h.registerPhase1(s)
 	h.registerTrader(s)
 	all, err := skills.All()
@@ -162,7 +164,27 @@ func rulesetProp(s *jsonschema.Schema) {
 	intRange(s, "ruleset_id", 1, math.MaxInt32, wow.DefaultRuleset)
 }
 
-func characterProp(s *jsonschema.Schema) { strLen(s, "character", 5, wow.MaxCharacter) }
+func characterProp(s *jsonschema.Schema) {
+	strLen(s, "character", 5, wow.MaxCharacter)
+	s.Properties["character"].Pattern = wow.CharacterPattern
+}
+
+// recoverPanics turns a panic in any handler into a JSON-RPC internal error.
+// It logs the method and the panic's type only, never its value, which
+// could hold request data.
+func recoverPanics(log *slog.Logger) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (res mcp.Result, err error) {
+			defer func() {
+				if p := recover(); p != nil {
+					log.Error("panic in handler", "method", method, "panic_type", fmt.Sprintf("%T", p))
+					res, err = nil, &jsonrpc.Error{Code: jsonrpc.CodeInternalError, Message: "internal error"}
+				}
+			}()
+			return next(ctx, method, req)
+		}
+	}
+}
 
 // house resolves an optional house id against WOW_DEFAULT_HOUSE.
 func (h *handlers) house(id int64) (int64, error) {

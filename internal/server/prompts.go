@@ -88,7 +88,7 @@ func (h *handlers) promptHouse(v string) (string, error) {
 	if err != nil || wow.ValidateID("house_id", n) != nil {
 		return "", fmt.Errorf("house_id must be a positive auction house id; call wow_list_auction_houses to list them")
 	}
-	return v, nil
+	return strconv.FormatInt(n, 10), nil
 }
 
 // complete offers house ids for prompt arguments named house_id, from the

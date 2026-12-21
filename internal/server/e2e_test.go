@@ -198,7 +198,7 @@ func TestPhase1ErrorPaths(t *testing.T) {
 	wantToolError(t, "huge id", call(t, cs, "wow_get_item", map[string]any{"item_id": 1 << 40}), "item_id")
 	wantToolError(t, "missing item", call(t, cs, "wow_get_item", map[string]any{"item_id": 9999}), "wow_search_items")
 	wantToolError(t, "missing recipe", call(t, cs, "wow_get_recipe", map[string]any{"recipe_id": 777}), "no recipe")
-	wantToolError(t, "bad character", call(t, cs, "wow_get_character", map[string]any{"character": "../../etc/passwd"}), "name-surname")
+	wantToolError(t, "bad character", call(t, cs, "wow_get_character", map[string]any{"character": "../../etc/passwd"}), "/properties/character: pattern")
 	wantToolError(t, "unknown character", call(t, cs, "wow_get_character", map[string]any{"character": "nobody-atall"}), "not found")
 	wantToolError(t, "short query", call(t, cs, "wow_search_items", map[string]any{"query": "x"}), "query")
 	wantToolError(t, "big limit", call(t, cs, "wow_search_items", map[string]any{"query": "test", "limit": 99}), "limit")
@@ -223,4 +223,13 @@ func seq(n int) []int {
 		out[i] = i + 1
 	}
 	return out
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

@@ -1,6 +1,6 @@
 ---
 name: wow-faire-prep
-description: Prepare for the next WoW Forever Darkmoon Faire on one auction house: which Darkmoon decks to build or buy, and the cheapest way to buy prize tickets. Use when someone asks about the Darkmoon Faire, decks or tickets.
+description: Prepare for the next WoW Forever Darkmoon Faire on one auction house, including which Darkmoon decks to build or buy and the cheapest way to buy prize tickets. Use when someone asks about the Darkmoon Faire, decks or tickets.
 ---
 
 # WoW Forever Darkmoon Faire prep
