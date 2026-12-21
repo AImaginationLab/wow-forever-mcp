@@ -1,0 +1,23 @@
+{
+  "name": "wow-forever-mcp-ui",
+  "description": "Panels for the wow-forever-mcp MCP Apps",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
+  },
+  "private": true
+}
