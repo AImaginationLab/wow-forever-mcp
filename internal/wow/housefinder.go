@@ -43,11 +43,15 @@ func (s *Service) FindAuctionHouse(ctx context.Context, character string) (*Hous
 	}
 	if m.House == nil {
 		for _, h := range houses.Houses {
-			if h.Faction == fac {
+			if h.Faction == fac && HouseLabel(h.ID) != "" { // skip houses reserved as empty
 				m.Candidates = append(m.Candidates, h)
 			}
 		}
-		m.Note = fmt.Sprintf("%s Heads up: no house is mapped to the %s ruleset, so pick one of the candidates.", HousesNote, c.Ruleset)
+		if len(m.Candidates) == 0 {
+			m.Note = fmt.Sprintf("%s Heads up: no house is mapped to the %s ruleset, and no house is known for the %s faction.", HousesNote, c.Ruleset, c.Faction)
+		} else {
+			m.Note = fmt.Sprintf("%s Heads up: no house is mapped to the %s ruleset, so pick one of the candidates.", HousesNote, c.Ruleset)
+		}
 		return m, nil
 	}
 	for i, h := range houses.Houses {

@@ -54,6 +54,23 @@ func TestFindAuctionHouseNoMatch(t *testing.T) {
 	}
 }
 
+func TestFindAuctionHouseSkipsReservedHouses(t *testing.T) {
+	s, _ := newService(t)
+	m, err := s.FindAuctionHouse(context.Background(), "nomatch-allied")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.House != nil {
+		t.Fatalf("unexpected house: %+v", m.House)
+	}
+	if len(m.Candidates) != 1 || m.Candidates[0].ID != 110 {
+		t.Errorf("candidates must leave out reserved house 112: %+v", m.Candidates)
+	}
+	if !strings.Contains(m.Note, "pick one of the candidates") {
+		t.Errorf("note: %q", m.Note)
+	}
+}
+
 func TestFindAuctionHouseInvalid(t *testing.T) {
 	s, _ := newService(t)
 	if _, err := s.FindAuctionHouse(context.Background(), "bad slug"); err == nil {
